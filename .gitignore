@@ -1,0 +1,37 @@
+# Secrets and keys - never upload
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+secrets/
+credentials*.json
+
+# Personal finance data - never upload
+*.csv
+*.xlsx
+*.xls
+*.ofx
+*.qif
+data/
+statements/
+
+# Build and tool output
+node_modules/
+dist/
+build/
+bin/
+obj/
+__pycache__/
+*.pyc
+.venv/
+*.log
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
