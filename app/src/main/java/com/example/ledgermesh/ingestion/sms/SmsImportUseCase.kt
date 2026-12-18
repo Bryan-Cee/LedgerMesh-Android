@@ -28,7 +28,8 @@ data class SmsImportResult(
     val importedCount: Int,
     val skippedCount: Int,
     val unmatchedCount: Int,
-    val errors: List<String>
+    val errors: List<String>,
+    val lastScannedTimestamp: Long? = null
 )
 
 /**
@@ -118,7 +119,8 @@ class SmsImportUseCase @Inject constructor(
             importedCount = importedCount,
             skippedCount = skippedCount,
             unmatchedCount = unmatchedCount,
-            errors = errors
+            errors = errors,
+            lastScannedTimestamp = messages.maxOfOrNull { it.dateMillis }
         )
     }
 }

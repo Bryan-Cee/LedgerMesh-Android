@@ -76,6 +76,9 @@ class AggregateRepository @Inject constructor(
     suspend fun findAggregatesByFpAmtDay(fpAmtDay: String): List<AggregateEntity> =
         aggregateDao.findAggregatesByFpAmtDay(fpAmtDay)
 
+    suspend fun getLinksForObservation(observationId: String) =
+        aggregateDao.getLinksForObservation(observationId)
+
     suspend fun count(): Int = aggregateDao.count()
 
     suspend fun countLowConfidence(threshold: Int = 50): Int =

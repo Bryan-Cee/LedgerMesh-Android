@@ -1,13 +1,15 @@
 package com.example.ledgermesh.ingestion.sms
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.ledgermesh.data.SmsPreferences
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import java.time.Instant
+import androidx.core.content.ContextCompat
 
 /**
  * Periodic WorkManager worker that performs incremental SMS imports.
@@ -29,13 +31,22 @@ class SmsMonitorWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         return try {
+            if (ContextCompat.checkSelfPermission(
+                    applicationContext,
+                    Manifest.permission.READ_SMS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return Result.failure()
+            }
             val lastScan = smsPreferences.lastScanTimestamp
-            if (lastScan > 0) {
+            val result = if (lastScan > 0) {
                 smsImportUseCase.importSince(lastScan)
             } else {
                 smsImportUseCase.importAll()
             }
-            smsPreferences.lastScanTimestamp = Instant.now().toEpochMilli()
+            result.lastScannedTimestamp?.let {
+                smsPreferences.lastScanTimestamp = it
+            }
             Result.success()
         } catch (e: Exception) {
             if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()

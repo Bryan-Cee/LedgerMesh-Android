@@ -35,7 +35,7 @@ class SmsReader @Inject constructor(
     fun readMessages(
         senderAddresses: List<String> = emptyList(),
         afterTimestamp: Long? = null,
-        limit: Int = Int.MAX_VALUE
+        limit: Int? = null
     ): List<SmsMessage> {
         val messages = mutableListOf<SmsMessage>()
         val contentResolver: ContentResolver = context.contentResolver
@@ -60,7 +60,11 @@ class SmsReader @Inject constructor(
         val selection = selectionParts.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
         val args = selectionArgs.takeIf { it.isNotEmpty() }?.toTypedArray()
 
-        val sortOrder = "${Telephony.Sms.DATE} DESC LIMIT $limit"
+        val sortOrder = if (limit == null) {
+            "${Telephony.Sms.DATE} DESC"
+        } else {
+            "${Telephony.Sms.DATE} DESC LIMIT $limit"
+        }
 
         var cursor: Cursor? = null
         try {

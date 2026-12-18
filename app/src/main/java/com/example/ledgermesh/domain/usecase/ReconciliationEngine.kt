@@ -49,15 +49,9 @@ class ReconciliationEngine @Inject constructor(
      * @return the aggregateId the observation was linked to.
      */
     suspend fun reconcileObservation(observation: ObservationEntity): String {
-        val candidates = findCandidates(observation)
-
-        return if (candidates.isNotEmpty()) {
-            val bestMatch = candidates.first()
-            mergeIntoAggregate(bestMatch.aggregate, observation)
-            bestMatch.aggregate.aggregateId
-        } else {
-            createNewAggregate(observation)
-        }
+        val existingLink = aggregateRepository.getLinksForObservation(observation.observationId)
+        if (existingLink.isNotEmpty()) return existingLink.first().aggregateId
+        return createNewAggregate(observation)
     }
 
     /**
