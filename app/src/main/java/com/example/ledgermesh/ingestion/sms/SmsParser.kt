@@ -196,9 +196,11 @@ class SmsParser @Inject constructor(
     private fun parseAmount(amountStr: String, multiplier: Int): Long {
         val cleaned = amountStr.replace(",", "").trim()
         return try {
-            BigDecimal(cleaned)
+            val decimal = BigDecimal(cleaned)
+            if (decimal.signum() <= 0 || decimal.scale() > 2) return 0L
+            decimal
                 .multiply(BigDecimal(multiplier))
-                .setScale(0, RoundingMode.HALF_UP)
+                .setScale(0, RoundingMode.UNNECESSARY)
                 .longValueExact()
         } catch (_: Exception) {
             0L

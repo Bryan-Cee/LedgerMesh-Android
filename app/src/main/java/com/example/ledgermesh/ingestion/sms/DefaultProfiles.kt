@@ -20,13 +20,13 @@ object DefaultProfiles {
         patterns = listOf(
             SmsPattern(
                 name = "upi_debit",
-                regex = """(?s)(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:paid|sent|debited).*?(?:to|for)\s+([^.\n]+).*?(?:UPI|Ref|Txn|UTR)[^\w]*([A-Za-z0-9]+)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:paid|sent|debited).*?(?:to|for|via|at)\s+([^.\n]+).*?(?:UPI|Ref|Txn|UTR)[^\w]*([A-Za-z0-9]+).*""",
                 direction = "DEBIT",
                 captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
             ),
             SmsPattern(
                 name = "upi_credit",
-                regex = """(?s)(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:received|credited).*?(?:from|by)\s+([^.\n]+).*?(?:UPI|Ref|Txn|UTR)[^\w]*([A-Za-z0-9]+)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:received|credited).*?(?:from|by|in)\s+([^.\n]+).*?(?:UPI|Ref|Txn|UTR)[^\w]*([A-Za-z0-9]+).*""",
                 direction = "CREDIT",
                 captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
             )
@@ -42,13 +42,13 @@ object DefaultProfiles {
         patterns = listOf(
             SmsPattern(
                 name = "debit",
-                regex = """(?s)(?:debited|withdrawn|spent).*?(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:at|to|via)\s+([^.\n]+).*?(?:Ref|Txn|UPI)[^\w]*([A-Za-z0-9]+)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:debited|withdrawn|spent|paid|sent).*?(?:at|to|via|for)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+).*""",
                 direction = "DEBIT",
                 captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
             ),
             SmsPattern(
                 name = "credit",
-                regex = """(?s)(?:credited|received|deposit).*?(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:from|by)\s+([^.\n]+).*?(?:Ref|Txn|UPI)[^\w]*([A-Za-z0-9]+)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:credited|received|deposit).*?(?:from|by|in)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+).*""",
                 direction = "CREDIT",
                 captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
             )
@@ -94,13 +94,13 @@ object DefaultProfiles {
     private fun indianDebitCreditPatterns(): List<SmsPattern> = listOf(
         SmsPattern(
             name = "debit",
-            regex = """(?s)(?:debited|withdrawn|spent|paid).*?(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:to|at|via)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+)""",
+            regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:debited|withdrawn|spent|paid|sent).*?(?:to|at|via|for)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+).*""",
             direction = "DEBIT",
             captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
         ),
         SmsPattern(
             name = "credit",
-            regex = """(?s)(?:credited|received|deposited).*?(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?).*?(?:from|by)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+)""",
+            regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:credited|received|deposited).*?(?:from|by|in)\s+([^.\n]+).*?(?:Ref|Txn|UPI|UTR)[^\w]*([A-Za-z0-9]+).*""",
             direction = "CREDIT",
             captureGroups = CaptureGroups(amount = 1, counterparty = 2, reference = 3)
         )
@@ -115,13 +115,13 @@ object DefaultProfiles {
         patterns = listOf(
             SmsPattern(
                 name = "generic_debit",
-                regex = """(?i)(?:debited|paid|sent|withdrawn|transferred|spent)\s+(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:debited|paid|sent|withdrawn|transferred|spent).*""",
                 direction = "DEBIT",
                 captureGroups = CaptureGroups(amount = 1)
             ),
             SmsPattern(
                 name = "generic_credit",
-                regex = """(?i)(?:credited|received|deposited)\s+(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)""",
+                regex = """(?is).*(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?(?![\d.])).*?(?:credited|received|deposited).*""",
                 direction = "CREDIT",
                 captureGroups = CaptureGroups(amount = 1)
             )
