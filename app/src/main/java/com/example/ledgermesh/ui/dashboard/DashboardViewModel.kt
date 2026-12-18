@@ -47,7 +47,7 @@ data class DashboardUiState(
     val monthlyExpense: Long = 0,
     val previousMonthIncome: Long = 0,
     val previousMonthExpense: Long = 0,
-    val currency: String = "KES",
+    val currency: String = "INR",
     val categories: List<CategoryChip> = emptyList(),
     val recentTransactions: List<AggregateEntity> = emptyList(),
     val reviewCount: Int = 0,

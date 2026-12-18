@@ -4,6 +4,8 @@ import com.example.ledgermesh.data.db.entity.ObservationEntity
 import com.example.ledgermesh.domain.model.SourceType
 import com.example.ledgermesh.domain.model.TransactionDirection
 import com.example.ledgermesh.domain.usecase.FingerprintGenerator
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -193,12 +195,18 @@ class SmsParser @Inject constructor(
      */
     private fun parseAmount(amountStr: String, multiplier: Int): Long {
         val cleaned = amountStr.replace(",", "").trim()
-        val value = cleaned.toDoubleOrNull() ?: return 0L
-        return (value * multiplier).toLong()
+        return try {
+            BigDecimal(cleaned)
+                .multiply(BigDecimal(multiplier))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact()
+        } catch (_: Exception) {
+            0L
+        }
     }
 
     companion object {
-        /** KES to cents (minor units). */
+        /** INR to paise (minor units). */
         private const val MINOR_UNIT_MULTIPLIER = 100
 
         /**

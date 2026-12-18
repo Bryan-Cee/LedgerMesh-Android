@@ -21,6 +21,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.WeekFields
 import java.util.Locale
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 
 // -- Filter model types --
@@ -66,6 +68,18 @@ fun MonthFilter.toMillisRange(): Pair<Long?, Long?> = when (this) {
         val start = yearMonth.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
         val end = yearMonth.atEndOfMonth().plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() - 1
         start to end
+    }
+}
+
+private fun parseMinorUnits(value: String): Long? {
+    if (value.isBlank()) return null
+    return try {
+        BigDecimal(value.trim())
+            .multiply(BigDecimal(100))
+            .setScale(0, RoundingMode.HALF_UP)
+            .longValueExact()
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -146,8 +160,8 @@ class LedgerViewModel @Inject constructor(
         .flatMapLatest { input ->
             val (startMillis, endMillis) = input.params.monthFilter.toMillisRange()
             val adv = input.params.advancedFilters
-            val minMinor = adv.minAmount.toDoubleOrNull()?.let { (it * 100).toLong() }
-            val maxMinor = adv.maxAmount.toDoubleOrNull()?.let { (it * 100).toLong() }
+            val minMinor = parseMinorUnits(adv.minAmount)
+            val maxMinor = parseMinorUnits(adv.maxAmount)
 
             aggregateRepository.searchAggregates(
                 query = input.params.searchQuery,

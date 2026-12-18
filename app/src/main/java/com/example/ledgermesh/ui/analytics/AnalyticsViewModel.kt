@@ -31,7 +31,7 @@ data class AnalyticsUiState(
     val categoryBreakdown: List<CategoryBreakdown> = emptyList(),
     val totalIncome: Long = 0,
     val totalExpense: Long = 0,
-    val currency: String = "KES",
+    val currency: String = "INR",
     val isLoading: Boolean = true
 )
 

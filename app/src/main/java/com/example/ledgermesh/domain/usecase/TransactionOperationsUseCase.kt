@@ -151,11 +151,68 @@ class TransactionOperationsUseCase @Inject constructor(
      * @param observationId the observation to flag as duplicate
      */
     suspend fun markDuplicate(aggregateId: String, observationId: String) {
+        val aggregate = aggregateRepository.getById(aggregateId) ?: return
+        val observation = observationRepository.getById(observationId) ?: return
+        val remaining = observationRepository
+            .getObservationsForAggregateOnce(aggregateId)
+            .filter { it.observationId != observationId }
+
+        if (remaining.isEmpty()) {
+            opsLogRepository.insert(
+                OpsLogEntity(
+                    operationType = OperationType.MARK_DUPLICATE,
+                    targetAggregateId = aggregateId,
+                    affectedObservationIds = observationId,
+                    oldValue = "linked",
+                    newValue = "needs-another-observation"
+                )
+            )
+            return
+        }
+
+        aggregateRepository.unlinkObservation(aggregateId, observationId)
+        val updatedSource = reconciliationEngine.computeCanonicalProjection(aggregateId, remaining)
+        aggregateRepository.update(
+            updatedSource.copy(
+                categoryId = aggregate.categoryId,
+                userNotes = aggregate.userNotes
+            )
+        )
+
+        val separateAggregate = reconciliationEngine.computeCanonicalProjection(
+            UUID.randomUUID().toString(),
+            listOf(observation)
+        )
+        aggregateRepository.insert(separateAggregate)
+        aggregateRepository.linkObservation(separateAggregate.aggregateId, observationId)
+
         opsLogRepository.insert(
             OpsLogEntity(
                 operationType = OperationType.MARK_DUPLICATE,
                 targetAggregateId = aggregateId,
+                secondaryAggregateId = separateAggregate.aggregateId,
                 affectedObservationIds = observationId
+            )
+        )
+    }
+
+    suspend fun markReviewed(aggregateId: String, note: String) {
+        val aggregate = aggregateRepository.getById(aggregateId) ?: return
+        val now = Instant.now().toEpochMilli()
+        aggregateRepository.update(
+            aggregate.copy(
+                confidenceScore = 100,
+                userNotes = note,
+                updatedAt = now
+            )
+        )
+        opsLogRepository.insert(
+            OpsLogEntity(
+                operationType = OperationType.EDIT_FIELD,
+                targetAggregateId = aggregateId,
+                fieldName = "reviewStatus",
+                oldValue = aggregate.confidenceScore.toString(),
+                newValue = "confirmed"
             )
         )
     }

@@ -55,8 +55,7 @@ class SmsImportUseCase @Inject constructor(
      * Full inbox scan -- reads all SMS matching known sender profiles.
      */
     suspend fun importAll(): SmsImportResult {
-        val knownSenders = smsReader.getKnownSenders()
-        val messages = smsReader.readMessages(senderAddresses = knownSenders)
+        val messages = smsReader.readMessages()
         return processMessages(messages, "SMS inbox (full scan)")
     }
 
@@ -64,9 +63,7 @@ class SmsImportUseCase @Inject constructor(
      * Incremental scan -- reads only SMS newer than [afterTimestamp].
      */
     suspend fun importSince(afterTimestamp: Long): SmsImportResult {
-        val knownSenders = smsReader.getKnownSenders()
         val messages = smsReader.readMessages(
-            senderAddresses = knownSenders,
             afterTimestamp = afterTimestamp
         )
         return processMessages(messages, "SMS inbox (incremental)")

@@ -131,7 +131,7 @@ class SettingsViewModel @Inject constructor(
                     val outputStream = context.contentResolver.openOutputStream(uri)
                         ?: throw Exception("Could not open file for writing")
                     outputStream.bufferedWriter().use { writer ->
-                        // CSV header
+                        // Plain-text ledger export header
                         writer.write("Date,Direction,Amount,Currency,Counterparty,Reference,Account,Confidence,Notes")
                         writer.newLine()
 

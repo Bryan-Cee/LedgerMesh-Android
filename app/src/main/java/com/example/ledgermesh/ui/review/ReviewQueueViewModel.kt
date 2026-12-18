@@ -143,12 +143,7 @@ class ReviewQueueViewModel @Inject constructor(
     fun approveItem(aggregateId: String) {
         viewModelScope.launch {
             try {
-                transactionOps.editField(
-                    aggregateId,
-                    "userNotes",
-                    null,
-                    "Manually reviewed and approved"
-                )
+                transactionOps.markReviewed(aggregateId, "Manually reviewed and approved")
                 _uiState.update { it.copy(message = "Transaction approved") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Error: ${e.message}") }
@@ -162,12 +157,7 @@ class ReviewQueueViewModel @Inject constructor(
     fun dismissItem(aggregateId: String) {
         viewModelScope.launch {
             try {
-                transactionOps.editField(
-                    aggregateId,
-                    "userNotes",
-                    null,
-                    "Reviewed - no action needed"
-                )
+                transactionOps.markReviewed(aggregateId, "Reviewed - no action needed")
                 _uiState.update { it.copy(message = "Item dismissed") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Error: ${e.message}") }

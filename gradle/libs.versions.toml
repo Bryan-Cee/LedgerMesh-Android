@@ -15,11 +15,9 @@ navigation = "2.8.9"
 workManager = "2.10.0"
 sqlcipher = "4.5.4"
 sqlite = "2.4.0"
-opencsv = "5.9"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 lifecycleVersion = "2.8.7"
-pdfboxAndroid = "2.0.27.0"
 
 [libraries]
 # AndroidX Core
@@ -74,17 +72,12 @@ sqlcipher-android = { group = "net.zetetic", name = "android-database-sqlcipher"
 # AndroidX SQLite
 androidx-sqlite-ktx = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "sqlite" }
 
-# OpenCSV
-opencsv = { group = "com.opencsv", name = "opencsv", version.ref = "opencsv" }
-
 # Kotlinx Serialization
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
 # Kotlinx Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 
-# PdfBox Android
-pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

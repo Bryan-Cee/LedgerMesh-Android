@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ledgermesh.data.db.entity.AggregateEntity
+import com.example.ledgermesh.data.db.entity.CategoryEntity
 import com.example.ledgermesh.data.db.entity.ObservationEntity
 import com.example.ledgermesh.data.db.entity.OpsLogEntity
 import com.example.ledgermesh.domain.model.OperationType
@@ -108,6 +109,31 @@ fun TransactionDetailScreen(
             snackbarHostState.showSnackbar(msg)
             viewModel.clearMessage()
         }
+    }
+
+    if (uiState.showCategoryPicker) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissCategoryPicker() },
+            title = { Text("Choose category") },
+            text = {
+                Column {
+                    uiState.categories.forEach { category ->
+                        TextButton(
+                            onClick = { viewModel.confirmCategory(category.categoryId) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(category.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissCategoryPicker() }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -172,8 +198,10 @@ fun TransactionDetailScreen(
                     isEditing = uiState.isEditing,
                     editNotes = uiState.editNotes,
                     editCounterparty = uiState.editCounterparty,
+                    categories = uiState.categories,
                     onNotesChange = viewModel::updateEditNotes,
-                    onCounterpartyChange = viewModel::updateEditCounterparty
+                    onCounterpartyChange = viewModel::updateEditCounterparty,
+                    onChooseCategory = viewModel::showCategoryPicker
                 )
             }
 
@@ -273,8 +301,10 @@ private fun CanonicalTransactionCard(
     isEditing: Boolean,
     editNotes: String,
     editCounterparty: String,
+    categories: List<CategoryEntity>,
     onNotesChange: (String) -> Unit,
-    onCounterpartyChange: (String) -> Unit
+    onCounterpartyChange: (String) -> Unit,
+    onChooseCategory: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -373,9 +403,15 @@ private fun CanonicalTransactionCard(
             }
 
             // Category
-            if (aggregate.categoryId != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                DetailRow(label = "Category", value = aggregate.categoryId)
+            Spacer(modifier = Modifier.height(8.dp))
+            val categoryName = categories
+                .firstOrNull { it.categoryId == aggregate.categoryId }
+                ?.name
+                ?: aggregate.categoryId
+                ?: "Uncategorised"
+            DetailRow(label = "Category", value = categoryName)
+            TextButton(onClick = onChooseCategory) {
+                Text("Choose category")
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -751,9 +787,6 @@ private fun ObservationCard(
 /** Map a [SourceType] to an appropriate Material icon. */
 private fun sourceTypeIcon(sourceType: SourceType): ImageVector = when (sourceType) {
     SourceType.SMS -> Icons.Filled.Email
-    SourceType.CSV -> Icons.Filled.TableChart
-    SourceType.PDF -> Icons.Filled.Description
-    SourceType.XLSX -> Icons.Filled.TableChart
 }
 
 /** Color for parse confidence percentage badge. */

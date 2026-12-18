@@ -97,12 +97,6 @@ dependencies {
     // AndroidX SQLite
     implementation(libs.androidx.sqlite.ktx)
 
-    // OpenCSV
-    implementation(libs.opencsv)
-
-    // PdfBox Android
-    implementation(libs.pdfbox.android)
-
     // Kotlinx Serialization
     implementation(libs.kotlinx.serialization.json)
 

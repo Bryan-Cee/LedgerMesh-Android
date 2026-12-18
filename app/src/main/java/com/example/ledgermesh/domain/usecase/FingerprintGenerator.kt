@@ -43,7 +43,7 @@ class FingerprintGenerator @Inject constructor() {
      * fp_amt_day: amountMinor combined with the local calendar date.
      *
      * Useful for matching observations that agree on amount and date but
-     * may differ on the exact time (e.g. CSV rows that only have a date).
+     * may differ on the exact time (e.g. SMS receipt date only).
      */
     fun generateFpAmtDay(amountMinor: Long, timestampMillis: Long?): String? {
         if (timestampMillis == null) return null

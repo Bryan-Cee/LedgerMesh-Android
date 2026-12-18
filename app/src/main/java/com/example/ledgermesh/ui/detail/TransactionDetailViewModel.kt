@@ -7,7 +7,9 @@ import com.example.ledgermesh.data.db.entity.AggregateEntity
 import com.example.ledgermesh.data.db.entity.ObservationEntity
 import com.example.ledgermesh.data.db.entity.OpsLogEntity
 import com.example.ledgermesh.data.repository.AggregateRepository
+import com.example.ledgermesh.data.repository.CategoryRepository
 import com.example.ledgermesh.data.repository.ObservationRepository
+import com.example.ledgermesh.data.db.entity.CategoryEntity
 import com.example.ledgermesh.domain.usecase.TransactionOperationsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,8 @@ data class TransactionDetailUiState(
     val showSplitDialog: Boolean = false,
     val showMergeDialog: Boolean = false,
     val selectedObservationIds: Set<String> = emptySet(),
+    val categories: List<CategoryEntity> = emptyList(),
+    val showCategoryPicker: Boolean = false,
     val message: String? = null
 )
 
@@ -45,6 +49,7 @@ class TransactionDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val aggregateRepository: AggregateRepository,
     private val observationRepository: ObservationRepository,
+    private val categoryRepository: CategoryRepository,
     private val transactionOps: TransactionOperationsUseCase
 ) : ViewModel() {
 
@@ -54,6 +59,23 @@ class TransactionDetailViewModel @Inject constructor(
     val uiState: StateFlow<TransactionDetailUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val existing = mutableListOf<CategoryEntity>()
+            categoryRepository.getAllFlow().collect { categories ->
+                if (categories.isEmpty()) {
+                    val defaults = listOf(
+                        "Food", "Groceries", "Transport", "Shopping",
+                        "Bills", "Health", "Education", "Entertainment",
+                        "Income", "Transfer", "Other"
+                    ).map { name ->
+                        CategoryEntity(name = name, isDefault = true)
+                    }
+                    categoryRepository.insertAll(defaults)
+                } else {
+                    _uiState.update { it.copy(categories = categories) }
+                }
+            }
+        }
         // Collect aggregate updates
         viewModelScope.launch {
             aggregateRepository.getByIdFlow(aggregateId).collect { agg ->
@@ -181,6 +203,29 @@ class TransactionDetailViewModel @Inject constructor(
                 _uiState.update { it.copy(message = "Marked as duplicate") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Failed: ${e.message}") }
+            }
+        }
+    }
+
+    fun showCategoryPicker() {
+        _uiState.update { it.copy(showCategoryPicker = true) }
+    }
+
+    fun dismissCategoryPicker() {
+        _uiState.update { it.copy(showCategoryPicker = false) }
+    }
+
+    fun confirmCategory(categoryId: String) {
+        val aggregate = _uiState.value.aggregate ?: return
+        viewModelScope.launch {
+            transactionOps.editField(
+                aggregateId,
+                "categoryId",
+                aggregate.categoryId,
+                categoryId
+            )
+            _uiState.update {
+                it.copy(showCategoryPicker = false, message = "Category confirmed")
             }
         }
     }

@@ -164,10 +164,14 @@ class ReconciliationEngine @Inject constructor(
 
         // Recompute canonical projection from all linked observations
         val observations =
-            observationRepository.getObservationsForAggregateOnce(aggregate.aggregateId) +
-                    observation
+            observationRepository.getObservationsForAggregateOnce(aggregate.aggregateId)
         val updated = computeCanonicalProjection(aggregate.aggregateId, observations)
-        aggregateRepository.update(updated)
+        aggregateRepository.update(
+            updated.copy(
+                categoryId = aggregate.categoryId,
+                userNotes = aggregate.userNotes
+            )
+        )
     }
 
     private suspend fun createNewAggregate(observation: ObservationEntity): String {
@@ -329,11 +333,6 @@ class ReconciliationEngine @Inject constructor(
     }
 
     private fun sourcePriority(observation: ObservationEntity): Int {
-        return when (observation.sourceType) {
-            SourceType.PDF -> 3
-            SourceType.CSV -> 3
-            SourceType.XLSX -> 3
-            SourceType.SMS -> 1
-        }
+        return if (observation.sourceType == SourceType.SMS) 1 else 0
     }
 }

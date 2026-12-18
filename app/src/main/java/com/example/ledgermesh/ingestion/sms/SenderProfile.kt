@@ -27,7 +27,7 @@ data class SenderProfile(
     val name: String,
     val senderAddresses: List<String>,
     val enabled: Boolean = true,
-    val currency: String = "KES",
+    val currency: String = "INR",
     val patterns: List<SmsPattern>,
     val priority: Int = 0
 )

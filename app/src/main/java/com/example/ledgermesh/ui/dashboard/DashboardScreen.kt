@@ -142,7 +142,7 @@ fun DashboardScreen(
                     )
                 ) {
                     Text(
-                        text = "No transactions yet. Import a CSV or scan SMS to get started.",
+                        text = "No transactions yet. Scan SMS messages to get started.",
                         modifier = Modifier.padding(24.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

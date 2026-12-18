@@ -35,7 +35,7 @@ class SmsReader @Inject constructor(
     fun readMessages(
         senderAddresses: List<String> = emptyList(),
         afterTimestamp: Long? = null,
-        limit: Int = 5000
+        limit: Int = Int.MAX_VALUE
     ): List<SmsMessage> {
         val messages = mutableListOf<SmsMessage>()
         val contentResolver: ContentResolver = context.contentResolver
