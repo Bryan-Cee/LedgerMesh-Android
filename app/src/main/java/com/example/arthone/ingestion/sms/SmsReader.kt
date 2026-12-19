@@ -27,8 +27,9 @@ class SmsReader @Inject constructor(
      * @param senderAddresses If non-empty, only messages whose `address`
      *   field matches (case-insensitive, substring) one of these values are
      *   returned. If empty, all inbox messages are returned.
-     * @param afterTimestamp If non-null, only messages received after this
-     *   epoch-millis timestamp are returned.
+     * @param afterTimestamp If non-null, messages received at or after this
+     *   epoch-millis timestamp are returned so messages sharing the scan
+     *   boundary timestamp are not missed.
      * @param limit Maximum number of messages to return (most recent first).
      * @return List of [SmsMessage] sorted by date descending.
      */
@@ -48,17 +49,7 @@ class SmsReader @Inject constructor(
             Telephony.Sms.DATE
         )
 
-        // Build selection clause
-        val selectionParts = mutableListOf<String>()
-        val selectionArgs = mutableListOf<String>()
-
-        if (afterTimestamp != null) {
-            selectionParts.add("${Telephony.Sms.DATE} > ?")
-            selectionArgs.add(afterTimestamp.toString())
-        }
-
-        val selection = selectionParts.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
-        val args = selectionArgs.takeIf { it.isNotEmpty() }?.toTypedArray()
+        val (selection, args) = buildTimestampFilter(afterTimestamp)
 
         val sortOrder = if (limit == null) {
             "${Telephony.Sms.DATE} DESC"
@@ -112,3 +103,10 @@ class SmsReader @Inject constructor(
             .distinct()
     }
 }
+
+internal fun buildTimestampFilter(afterTimestamp: Long?): Pair<String?, Array<String>?> =
+    if (afterTimestamp == null) {
+        null to null
+    } else {
+        "${Telephony.Sms.DATE} >= ?" to arrayOf(afterTimestamp.toString())
+    }
