@@ -31,6 +31,10 @@ data class TransactionDetailUiState(
     val editCounterparty: String = "",
     val showSplitDialog: Boolean = false,
     val showMergeDialog: Boolean = false,
+    val mergeCandidates: List<AggregateEntity> = emptyList(),
+    val selectedMergeId: String? = null,
+    val isLoadingMergeCandidates: Boolean = false,
+    val isMerging: Boolean = false,
     val selectedObservationIds: Set<String> = emptySet(),
     val categories: List<CategoryEntity> = emptyList(),
     val showCategoryPicker: Boolean = false,
@@ -191,6 +195,107 @@ class TransactionDetailViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Split failed: ${e.message}") }
+            }
+        }
+    }
+
+    fun showMergeDialog() {
+        val aggregate = _uiState.value.aggregate ?: return
+        _uiState.update {
+            it.copy(
+                showMergeDialog = true,
+                mergeCandidates = emptyList(),
+                selectedMergeId = null,
+                isLoadingMergeCandidates = true
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val observations =
+                    observationRepository.getObservationsForAggregateOnce(aggregate.aggregateId)
+                val candidates = observations.flatMap { observation ->
+                    buildList {
+                        observation.fpRef?.let {
+                            addAll(aggregateRepository.findAggregatesByFpRef(it))
+                        }
+                        observation.fpAmtDay?.let {
+                            addAll(aggregateRepository.findAggregatesByFpAmtDay(it))
+                        }
+                    }
+                }
+                    .asSequence()
+                    .filter {
+                        it.aggregateId != aggregate.aggregateId &&
+                            it.canonicalCurrency == aggregate.canonicalCurrency
+                    }
+                    .distinctBy { it.aggregateId }
+                    .sortedWith(
+                        compareBy<AggregateEntity> {
+                            if (
+                                aggregate.canonicalReference != null &&
+                                it.canonicalReference == aggregate.canonicalReference
+                            ) 0 else 1
+                        }.thenByDescending { it.canonicalTimestamp ?: Long.MIN_VALUE }
+                    )
+                    .toList()
+
+                _uiState.update {
+                    it.copy(
+                        mergeCandidates = candidates,
+                        isLoadingMergeCandidates = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        showMergeDialog = false,
+                        isLoadingMergeCandidates = false,
+                        message = "Could not load possible matches: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectMergeCandidate(aggregateId: String) {
+        if (_uiState.value.mergeCandidates.any { it.aggregateId == aggregateId }) {
+            _uiState.update { it.copy(selectedMergeId = aggregateId) }
+        }
+    }
+
+    fun dismissMergeDialog() {
+        _uiState.update {
+            it.copy(
+                showMergeDialog = false,
+                mergeCandidates = emptyList(),
+                selectedMergeId = null,
+                isLoadingMergeCandidates = false
+            )
+        }
+    }
+
+    fun confirmMerge() {
+        val state = _uiState.value
+        val sourceAggregateId = state.selectedMergeId ?: return
+        if (state.isMerging || sourceAggregateId == aggregateId) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMerging = true) }
+            try {
+                transactionOps.forceMerge(aggregateId, sourceAggregateId)
+                _uiState.update {
+                    it.copy(
+                        showMergeDialog = false,
+                        mergeCandidates = emptyList(),
+                        selectedMergeId = null,
+                        message = "Transactions merged"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(message = "Merge failed: ${e.message}") }
+            } finally {
+                _uiState.update { it.copy(isMerging = false) }
             }
         }
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -267,6 +269,7 @@ fun TransactionDetailScreen(
                 ActionButtonsRow(
                     observationCount = uiState.observations.size,
                     onSplitClick = { viewModel.showSplitDialog() },
+                    onMergeClick = { viewModel.showMergeDialog() },
                     onEditClick = { viewModel.startEditing() },
                     isEditing = uiState.isEditing
                 )
@@ -286,6 +289,18 @@ fun TransactionDetailScreen(
                 onToggle = viewModel::toggleObservationSelection,
                 onConfirm = viewModel::confirmSplit,
                 onDismiss = viewModel::dismissSplitDialog
+            )
+        }
+
+        if (uiState.showMergeDialog) {
+            MergeDialog(
+                candidates = uiState.mergeCandidates,
+                selectedId = uiState.selectedMergeId,
+                isLoading = uiState.isLoadingMergeCandidates,
+                isMerging = uiState.isMerging,
+                onSelect = viewModel::selectMergeCandidate,
+                onConfirm = viewModel::confirmMerge,
+                onDismiss = viewModel::dismissMergeDialog
             )
         }
     }
@@ -885,6 +900,7 @@ private fun operationDescription(opsLog: OpsLogEntity): String = when (opsLog.op
 private fun ActionButtonsRow(
     observationCount: Int,
     onSplitClick: () -> Unit,
+    onMergeClick: () -> Unit,
     onEditClick: () -> Unit,
     isEditing: Boolean
 ) {
@@ -916,9 +932,9 @@ private fun ActionButtonsRow(
             }
 
             OutlinedButton(
-                onClick = { /* TODO: merge picker */ },
+                onClick = onMergeClick,
                 modifier = Modifier.weight(1f),
-                enabled = false
+                enabled = !isEditing
             ) {
                 Icon(Icons.Filled.Merge, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -926,6 +942,76 @@ private fun ActionButtonsRow(
             }
         }
     }
+}
+
+@Composable
+private fun MergeDialog(
+    candidates: List<AggregateEntity>,
+    selectedId: String?,
+    isLoading: Boolean,
+    isMerging: Boolean,
+    onSelect: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Merge matching transactions") },
+        text = {
+            when {
+                isLoading -> Text("Finding transactions with matching references or amount/date...")
+                candidates.isEmpty() -> Text(
+                    "No possible matches found. Transactions are never merged automatically."
+                )
+                else -> LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(candidates, key = { it.aggregateId }) { candidate ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(candidate.aggregateId) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedId == candidate.aggregateId,
+                                onClick = { onSelect(candidate.aggregateId) }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = formatAmount(
+                                        candidate.canonicalAmountMinor,
+                                        candidate.canonicalCurrency
+                                    ),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = listOfNotNull(
+                                        candidate.canonicalCounterparty,
+                                        candidate.canonicalTimestamp?.let(::formatTimestamp)
+                                    ).joinToString(" - ").ifBlank { "Transaction details unavailable" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = selectedId != null && !isLoading && !isMerging
+            ) {
+                Text(if (isMerging) "Merging..." else "Merge")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isMerging) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 // ---------------------------------------------------------------------------

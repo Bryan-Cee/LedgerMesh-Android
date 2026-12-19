@@ -1,5 +1,7 @@
 package com.example.arthone.domain.usecase
 
+import androidx.room.withTransaction
+import com.example.arthone.data.db.ArthOneDatabase
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.data.db.entity.OpsLogEntity
 import com.example.arthone.data.repository.AggregateRepository
@@ -24,7 +26,8 @@ class TransactionOperationsUseCase @Inject constructor(
     private val aggregateRepository: AggregateRepository,
     private val observationRepository: ObservationRepository,
     private val opsLogRepository: OpsLogRepository,
-    private val reconciliationEngine: ReconciliationEngine
+    private val reconciliationEngine: ReconciliationEngine,
+    private val database: ArthOneDatabase
 ) {
 
     /**
@@ -39,46 +42,52 @@ class TransactionOperationsUseCase @Inject constructor(
      * @param sourceAggregateId the aggregate to absorb and delete
      * @return the updated target [AggregateEntity]
      */
-    suspend fun forceMerge(targetAggregateId: String, sourceAggregateId: String): AggregateEntity {
-        // Get all observations from the source
-        val sourceObservations = observationRepository.getObservationsForAggregateOnce(sourceAggregateId)
+    suspend fun forceMerge(targetAggregateId: String, sourceAggregateId: String): AggregateEntity =
+        database.withTransaction {
+            require(targetAggregateId != sourceAggregateId) {
+                "Cannot merge a transaction into itself"
+            }
+            val targetAggregate = requireNotNull(aggregateRepository.getById(targetAggregateId)) {
+                "Target transaction not found"
+            }
+            val sourceAggregate = requireNotNull(aggregateRepository.getById(sourceAggregateId)) {
+                "Source transaction not found"
+            }
+            require(targetAggregate.canonicalCurrency == sourceAggregate.canonicalCurrency) {
+                "Transactions in different currencies cannot be merged"
+            }
 
-        // Move each observation to the target
-        for (obs in sourceObservations) {
-            aggregateRepository.unlinkObservation(sourceAggregateId, obs.observationId)
-            aggregateRepository.linkObservation(targetAggregateId, obs.observationId)
-        }
-
-        // Delete the now-empty source aggregate
-        val sourceAggregate = aggregateRepository.getById(sourceAggregateId)
-        if (sourceAggregate != null) {
+            val sourceObservations =
+                observationRepository.getObservationsForAggregateOnce(sourceAggregateId)
+            for (observation in sourceObservations) {
+                aggregateRepository.unlinkObservation(sourceAggregateId, observation.observationId)
+                aggregateRepository.linkObservation(targetAggregateId, observation.observationId)
+            }
             aggregateRepository.delete(sourceAggregate)
-        }
 
-        // Recompute canonical projection for target
-        val allObservations = observationRepository.getObservationsForAggregateOnce(targetAggregateId)
-        val updated = reconciliationEngine.computeCanonicalProjection(targetAggregateId, allObservations)
-
-        // Preserve user-edited fields (category, notes) from the target
-        val existingTarget = aggregateRepository.getById(targetAggregateId)
-        val finalAggregate = updated.copy(
-            categoryId = existingTarget?.categoryId ?: updated.categoryId,
-            userNotes = existingTarget?.userNotes ?: updated.userNotes
-        )
-        aggregateRepository.update(finalAggregate)
-
-        // Record operation
-        opsLogRepository.insert(
-            OpsLogEntity(
-                operationType = OperationType.MERGE,
-                targetAggregateId = targetAggregateId,
-                secondaryAggregateId = sourceAggregateId,
-                affectedObservationIds = sourceObservations.joinToString(",") { it.observationId }
+            val allObservations =
+                observationRepository.getObservationsForAggregateOnce(targetAggregateId)
+            val updated =
+                reconciliationEngine.computeCanonicalProjection(targetAggregateId, allObservations)
+            val finalAggregate = updated.copy(
+                categoryId = targetAggregate.categoryId ?: updated.categoryId,
+                userNotes = targetAggregate.userNotes ?: updated.userNotes
             )
-        )
+            aggregateRepository.update(finalAggregate)
 
-        return finalAggregate
-    }
+            opsLogRepository.insert(
+                OpsLogEntity(
+                    operationType = OperationType.MERGE,
+                    targetAggregateId = targetAggregateId,
+                    secondaryAggregateId = sourceAggregateId,
+                    affectedObservationIds = sourceObservations.joinToString(",") {
+                        it.observationId
+                    }
+                )
+            )
+
+            finalAggregate
+        }
 
     /**
      * Split one or more observations out of an aggregate into a new aggregate.
