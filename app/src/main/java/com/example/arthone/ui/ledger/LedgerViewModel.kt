@@ -17,7 +17,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -62,11 +61,15 @@ private data class FilterParams(
     val advancedFilters: AdvancedFilters
 )
 
-fun MonthFilter.toMillisRange(): Pair<Long?, Long?> = when (this) {
+fun MonthFilter.toMillisRange(
+    zoneId: ZoneId = ZoneId.systemDefault()
+): Pair<Long?, Long?> = when (this) {
     is MonthFilter.AllTime -> null to null
     is MonthFilter.SpecificMonth -> {
-        val start = yearMonth.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-        val end = yearMonth.atEndOfMonth().plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() - 1
+        val start = yearMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val end = yearMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId)
+            .toInstant()
+            .toEpochMilli() - 1
         start to end
     }
 }
