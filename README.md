@@ -1,4 +1,4 @@
-# LedgerMesh
+# ArthOne
 
 A fully local Android personal finance app that aggregates Indian bank and UPI transactions from SMS messages into an encrypted ledger. No internet permission — your financial data never leaves your device.
 
@@ -33,7 +33,7 @@ A fully local Android personal finance app that aggregates Indian bank and UPI t
 ## Architecture
 
 ```
-com.example.ledgermesh/
+com.example.arthone/
 ├── data/
 │   ├── db/entity/      # Room entities (Observation, Aggregate, OpsLog, etc.)
 │   ├── db/dao/          # Data access objects

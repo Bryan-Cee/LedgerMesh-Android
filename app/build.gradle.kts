@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.ledgermesh"
+    namespace = "com.example.arthone"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.ledgermesh"
+        applicationId = "com.example.arthone"
         minSdk = 30
         targetSdk = 36
         versionCode = 1
