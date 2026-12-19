@@ -50,10 +50,19 @@ class CategoryAnalyticsTest {
                     "Cab",
                     timestamp = 999
                 ),
+                aggregate(
+                    "future",
+                    700,
+                    TransactionDirection.DEBIT,
+                    "transport",
+                    "Cab",
+                    timestamp = 3000
+                ),
                 aggregate("duplicate", 5000, TransactionDirection.DEBIT, "food", "Cafe", true)
             ),
             categories = categories,
-            monthStartMillis = 1000
+            monthStartMillis = 1000,
+            nextMonthStartMillis = 3000
         )
 
         assertEquals(listOf("Income", "Food"), chips.map { it.name })

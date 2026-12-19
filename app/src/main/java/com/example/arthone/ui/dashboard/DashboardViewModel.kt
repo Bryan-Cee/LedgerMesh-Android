@@ -130,11 +130,21 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             combine(aggregateRepository.getAllFlow(), categoryRepository.getAllFlow()) {
                     allAggregates, categories ->
-                val startOfMonth = LocalDate.now().withDayOfMonth(1)
+                val month = LocalDate.now()
+                val startOfMonth = month.withDayOfMonth(1)
                     .atStartOfDay(ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli()
-                buildDashboardCategories(allAggregates, categories, startOfMonth)
+                val startOfNextMonth = month.plusMonths(1).withDayOfMonth(1)
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                buildDashboardCategories(
+                    allAggregates,
+                    categories,
+                    startOfMonth,
+                    startOfNextMonth
+                )
             }.collect { chips ->
                 _uiState.update { it.copy(categories = chips) }
             }
@@ -161,11 +171,15 @@ class DashboardViewModel @Inject constructor(
 internal fun buildDashboardCategories(
     aggregates: List<AggregateEntity>,
     categories: List<CategoryEntity>,
-    monthStartMillis: Long
+    monthStartMillis: Long,
+    nextMonthStartMillis: Long
 ): List<CategoryChip> {
     val thisMonth = aggregates.filter { aggregate ->
+        val timestamp = aggregate.canonicalTimestamp
         !aggregate.isDuplicate &&
-            (aggregate.canonicalTimestamp ?: 0L) >= monthStartMillis
+            timestamp != null &&
+            timestamp >= monthStartMillis &&
+            timestamp < nextMonthStartMillis
     }
     val chips = mutableListOf<CategoryChip>()
     val totalIncome = thisMonth
