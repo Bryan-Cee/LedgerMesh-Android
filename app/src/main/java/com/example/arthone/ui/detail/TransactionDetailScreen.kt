@@ -237,7 +237,9 @@ fun TransactionDetailScreen(
             items(uiState.observations, key = { it.observationId }) { observation ->
                 ObservationCard(
                     observation = observation,
-                    onMarkDuplicate = { viewModel.markDuplicate(observation.observationId) }
+                    isDuplicate = aggregate.isDuplicate,
+                    onMarkDuplicate = { viewModel.markDuplicate(observation.observationId) },
+                    onRestoreDuplicate = viewModel::restoreDuplicate
                 )
             }
 
@@ -379,6 +381,13 @@ private fun CanonicalTransactionCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.7f)
             )
+            if (aggregate.isDuplicate) {
+                Text(
+                    text = "Marked duplicate - excluded from totals",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AmberYellow
+                )
+            }
             if (aggregate.isApproxTime) {
                 Text(
                     text = "(approximate time)",
@@ -690,7 +699,9 @@ private fun SectionHeader(title: String, icon: ImageVector) {
 @Composable
 private fun ObservationCard(
     observation: ObservationEntity,
-    onMarkDuplicate: () -> Unit
+    isDuplicate: Boolean,
+    onMarkDuplicate: () -> Unit,
+    onRestoreDuplicate: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -780,19 +791,23 @@ private fun ObservationCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Mark duplicate button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onMarkDuplicate) {
+                TextButton(
+                    onClick = if (isDuplicate) onRestoreDuplicate else onMarkDuplicate
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.ContentCopy,
+                        imageVector = if (isDuplicate) Icons.Filled.Check else Icons.Filled.ContentCopy,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Mark Duplicate", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (isDuplicate) "Restore Transaction" else "Mark Duplicate",
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
         }
@@ -885,7 +900,13 @@ private fun operationDescription(opsLog: OpsLogEntity): String = when (opsLog.op
         val count = opsLog.affectedObservationIds?.split(",")?.size ?: 0
         "$count observation${if (count != 1) "s" else ""} split to new aggregate"
     }
-    OperationType.MARK_DUPLICATE -> "Observation flagged as duplicate"
+    OperationType.MARK_DUPLICATE -> when {
+        opsLog.fieldName == "isDuplicate" && opsLog.newValue == "false" ->
+            "Duplicate transaction restored to totals"
+        opsLog.fieldName == "isDuplicate" ->
+            "Transaction excluded from totals as a duplicate"
+        else -> "Observation flagged as duplicate"
+    }
     OperationType.EDIT_FIELD -> {
         val field = opsLog.fieldName ?: "field"
         "Changed $field"

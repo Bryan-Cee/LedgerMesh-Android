@@ -96,7 +96,7 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             aggregateRepository.getAllFlow().collect { aggregates ->
                 val debits = aggregates.filter {
-                    it.canonicalDirection == TransactionDirection.DEBIT
+                    !it.isDuplicate && it.canonicalDirection == TransactionDirection.DEBIT
                 }
                 val totalDebit = debits.sumOf { it.canonicalAmountMinor }
 

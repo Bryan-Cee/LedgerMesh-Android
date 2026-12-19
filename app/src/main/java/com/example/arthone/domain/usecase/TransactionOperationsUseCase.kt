@@ -56,6 +56,9 @@ class TransactionOperationsUseCase @Inject constructor(
             require(targetAggregate.canonicalCurrency == sourceAggregate.canonicalCurrency) {
                 "Transactions in different currencies cannot be merged"
             }
+            require(!targetAggregate.isDuplicate && !sourceAggregate.isDuplicate) {
+                "Restore duplicate transactions before merging them"
+            }
 
             val sourceObservations =
                 observationRepository.getObservationsForAggregateOnce(sourceAggregateId)
@@ -105,8 +108,16 @@ class TransactionOperationsUseCase @Inject constructor(
     suspend fun split(
         sourceAggregateId: String,
         observationIdsToSplit: List<String>
-    ): Pair<AggregateEntity, AggregateEntity> {
-        require(observationIdsToSplit.isNotEmpty()) { "Must specify at least one observation to split" }
+    ): Pair<AggregateEntity, AggregateEntity> = database.withTransaction {
+        require(observationIdsToSplit.isNotEmpty()) {
+            "Must specify at least one observation to split"
+        }
+        val sourceAggregate = requireNotNull(aggregateRepository.getById(sourceAggregateId)) {
+            "Transaction not found"
+        }
+        require(!sourceAggregate.isDuplicate) {
+            "Restore duplicate transactions before splitting them"
+        }
 
         val allObservations = observationRepository.getObservationsForAggregateOnce(sourceAggregateId)
         val splitIdSet = observationIdsToSplit.toSet()
@@ -129,10 +140,9 @@ class TransactionOperationsUseCase @Inject constructor(
 
         // Recompute source aggregate, preserving user-edited fields
         val updatedSource = reconciliationEngine.computeCanonicalProjection(sourceAggregateId, remaining)
-        val existingSource = aggregateRepository.getById(sourceAggregateId)
         val finalSource = updatedSource.copy(
-            categoryId = existingSource?.categoryId,
-            userNotes = existingSource?.userNotes
+            categoryId = sourceAggregate.categoryId,
+            userNotes = sourceAggregate.userNotes
         )
         aggregateRepository.update(finalSource)
 
@@ -146,67 +156,95 @@ class TransactionOperationsUseCase @Inject constructor(
             )
         )
 
-        return Pair(finalSource, newAggregate)
+        Pair(finalSource, newAggregate)
     }
 
-    /**
-     * Mark an observation as a duplicate within an aggregate.
-     *
-     * The observation stays linked but the action is recorded in the ops log
-     * for audit purposes. A future "resolve duplicates" pass can use these
-     * entries to surface or auto-unlink duplicates.
-     *
-     * @param aggregateId the aggregate containing the observation
-     * @param observationId the observation to flag as duplicate
-     */
-    suspend fun markDuplicate(aggregateId: String, observationId: String) {
-        val aggregate = aggregateRepository.getById(aggregateId) ?: return
-        val observation = observationRepository.getById(observationId) ?: return
-        val remaining = observationRepository
-            .getObservationsForAggregateOnce(aggregateId)
-            .filter { it.observationId != observationId }
+    /** Mark an observation as duplicate, excluding its transaction from totals. */
+    suspend fun markDuplicate(aggregateId: String, observationId: String): Boolean =
+        database.withTransaction {
+            val aggregate = requireNotNull(aggregateRepository.getById(aggregateId)) {
+                "Transaction not found"
+            }
+            require(!aggregate.isDuplicate) { "Transaction is already marked as duplicate" }
+            val observation = requireNotNull(observationRepository.getById(observationId)) {
+                "Observation not found"
+            }
+            val linkedObservations =
+                observationRepository.getObservationsForAggregateOnce(aggregateId)
+            require(linkedObservations.any { it.observationId == observationId }) {
+                "Observation does not belong to this transaction"
+            }
+            val remaining = linkedObservations.filter { it.observationId != observationId }
 
-        if (remaining.isEmpty()) {
+            if (remaining.isEmpty()) {
+                aggregateRepository.update(
+                    aggregate.copy(isDuplicate = true, updatedAt = Instant.now().toEpochMilli())
+                )
+                opsLogRepository.insert(
+                    OpsLogEntity(
+                        operationType = OperationType.MARK_DUPLICATE,
+                        targetAggregateId = aggregateId,
+                        affectedObservationIds = observationId,
+                        oldValue = "false",
+                        newValue = "true"
+                    )
+                )
+                return@withTransaction true
+            }
+
+            aggregateRepository.unlinkObservation(aggregateId, observationId)
+            val updatedSource =
+                reconciliationEngine.computeCanonicalProjection(aggregateId, remaining)
+            aggregateRepository.update(
+                updatedSource.copy(
+                    categoryId = aggregate.categoryId,
+                    userNotes = aggregate.userNotes
+                )
+            )
+
+            val separateAggregate = reconciliationEngine.computeCanonicalProjection(
+                UUID.randomUUID().toString(),
+                listOf(observation)
+            ).copy(isDuplicate = true)
+            aggregateRepository.insert(separateAggregate)
+            aggregateRepository.linkObservation(separateAggregate.aggregateId, observationId)
+
             opsLogRepository.insert(
                 OpsLogEntity(
                     operationType = OperationType.MARK_DUPLICATE,
                     targetAggregateId = aggregateId,
+                    secondaryAggregateId = separateAggregate.aggregateId,
                     affectedObservationIds = observationId,
-                    oldValue = "linked",
-                    newValue = "needs-another-observation"
+                    oldValue = "false",
+                    newValue = "true"
                 )
             )
-            return
+            true
         }
 
-        aggregateRepository.unlinkObservation(aggregateId, observationId)
-        val updatedSource = reconciliationEngine.computeCanonicalProjection(aggregateId, remaining)
+    suspend fun restoreDuplicate(aggregateId: String): Boolean = database.withTransaction {
+        val aggregate = requireNotNull(aggregateRepository.getById(aggregateId)) {
+            "Transaction not found"
+        }
+        if (!aggregate.isDuplicate) return@withTransaction false
+
         aggregateRepository.update(
-            updatedSource.copy(
-                categoryId = aggregate.categoryId,
-                userNotes = aggregate.userNotes
-            )
+            aggregate.copy(isDuplicate = false, updatedAt = Instant.now().toEpochMilli())
         )
-
-        val separateAggregate = reconciliationEngine.computeCanonicalProjection(
-            UUID.randomUUID().toString(),
-            listOf(observation)
-        )
-        aggregateRepository.insert(separateAggregate)
-        aggregateRepository.linkObservation(separateAggregate.aggregateId, observationId)
-
         opsLogRepository.insert(
             OpsLogEntity(
                 operationType = OperationType.MARK_DUPLICATE,
                 targetAggregateId = aggregateId,
-                secondaryAggregateId = separateAggregate.aggregateId,
-                affectedObservationIds = observationId
+                fieldName = "isDuplicate",
+                oldValue = "true",
+                newValue = "false"
             )
         )
+        true
     }
 
-    suspend fun markReviewed(aggregateId: String, note: String) {
-        val aggregate = aggregateRepository.getById(aggregateId) ?: return
+    suspend fun markReviewed(aggregateId: String, note: String) = database.withTransaction {
+        val aggregate = aggregateRepository.getById(aggregateId) ?: return@withTransaction
         val now = Instant.now().toEpochMilli()
         aggregateRepository.update(
             aggregate.copy(
@@ -242,8 +280,8 @@ class TransactionOperationsUseCase @Inject constructor(
         fieldName: String,
         oldValue: String?,
         newValue: String?
-    ) {
-        val aggregate = aggregateRepository.getById(aggregateId) ?: return
+    ) = database.withTransaction {
+        val aggregate = aggregateRepository.getById(aggregateId) ?: return@withTransaction
 
         val now = Instant.now().toEpochMilli()
         val updated = when (fieldName) {
@@ -258,7 +296,7 @@ class TransactionOperationsUseCase @Inject constructor(
                 }
                 aggregate.copy(canonicalDirection = direction, updatedAt = now)
             }
-            else -> return // unsupported field, no-op
+            else -> return@withTransaction
         }
 
         aggregateRepository.update(updated)

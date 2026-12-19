@@ -300,14 +300,27 @@ class TransactionDetailViewModel @Inject constructor(
         }
     }
 
-    /** Mark a single observation as a duplicate within this aggregate. */
+    /** Mark a selected observation as duplicate, or mark its aggregate when it is the only one. */
     fun markDuplicate(observationId: String) {
         viewModelScope.launch {
             try {
                 transactionOps.markDuplicate(aggregateId, observationId)
-                _uiState.update { it.copy(message = "Marked as duplicate") }
+                _uiState.update {
+                    it.copy(message = "Marked duplicate and excluded it from totals")
+                }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Failed: ${e.message}") }
+            }
+        }
+    }
+
+    fun restoreDuplicate() {
+        viewModelScope.launch {
+            try {
+                transactionOps.restoreDuplicate(aggregateId)
+                _uiState.update { it.copy(message = "Transaction restored to totals") }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(message = "Restore failed: ${e.message}") }
             }
         }
     }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import javax.inject.Inject
 
 /**
@@ -132,7 +133,9 @@ class SettingsViewModel @Inject constructor(
                         ?: throw Exception("Could not open file for writing")
                     outputStream.bufferedWriter().use { writer ->
                         // Plain-text ledger export header
-                        writer.write("Date,Direction,Amount,Currency,Counterparty,Reference,Account,Confidence,Notes")
+                        writer.write(
+                            "Date,Direction,Amount,Currency,Counterparty,Reference,Account,Confidence,Duplicate,Notes"
+                        )
                         writer.newLine()
 
                         // Collect all aggregates (one-shot)
@@ -140,14 +143,17 @@ class SettingsViewModel @Inject constructor(
                         for (agg in aggregates) {
                             val date = formatTimestamp(agg.canonicalTimestamp)
                             val direction = agg.canonicalDirection.name
-                            val amount = "%.2f".format(agg.canonicalAmountMinor / 100.0)
+                            val amount = BigDecimal.valueOf(agg.canonicalAmountMinor, 2).toPlainString()
                             val currency = agg.canonicalCurrency
                             val counterparty = csvEscape(agg.canonicalCounterparty ?: "")
                             val reference = csvEscape(agg.canonicalReference ?: "")
                             val account = csvEscape(agg.canonicalAccountHint ?: "")
                             val confidence = agg.confidenceScore.toString()
+                            val duplicate = agg.isDuplicate.toString()
                             val notes = csvEscape(agg.userNotes ?: "")
-                            writer.write("$date,$direction,$amount,$currency,$counterparty,$reference,$account,$confidence,$notes")
+                            writer.write(
+                                "$date,$direction,$amount,$currency,$counterparty,$reference,$account,$confidence,$duplicate,$notes"
+                            )
                             writer.newLine()
                         }
                     }

@@ -132,7 +132,7 @@ class DashboardViewModel @Inject constructor(
                     .toEpochMilli()
 
                 val thisMonth = allAggregates.filter { agg ->
-                    (agg.canonicalTimestamp ?: 0) >= startOfMonth
+                    !agg.isDuplicate && (agg.canonicalTimestamp ?: 0) >= startOfMonth
                 }
 
                 val chips = mutableListOf<CategoryChip>()

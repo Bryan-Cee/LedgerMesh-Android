@@ -3,6 +3,7 @@ package com.example.arthone.data.db.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
 import com.example.arthone.domain.model.TransactionDirection
 import java.time.Instant
 import java.util.UUID
@@ -42,6 +43,8 @@ data class AggregateEntity(
     val categoryId: String?,
     val userNotes: String?,
     val observationCount: Int = 1,
+    @ColumnInfo(defaultValue = "0")
+    val isDuplicate: Boolean = false,
     val createdAt: Long = Instant.now().toEpochMilli(),
     val updatedAt: Long = Instant.now().toEpochMilli()
 )

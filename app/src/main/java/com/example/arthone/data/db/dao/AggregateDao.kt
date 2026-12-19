@@ -35,7 +35,11 @@ interface AggregateDao {
     fun getRecentFlow(limit: Int): Flow<List<AggregateEntity>>
 
     @Query(
-        "SELECT * FROM aggregates WHERE confidenceScore < :threshold ORDER BY confidenceScore ASC"
+        """
+        SELECT * FROM aggregates
+        WHERE confidenceScore < :threshold AND isDuplicate = 0
+        ORDER BY confidenceScore ASC
+        """
     )
     fun getLowConfidenceFlow(threshold: Int): Flow<List<AggregateEntity>>
 
@@ -87,7 +91,9 @@ interface AggregateDao {
     @Query("SELECT COUNT(*) FROM aggregates")
     suspend fun count(): Int
 
-    @Query("SELECT COUNT(*) FROM aggregates WHERE confidenceScore < :threshold")
+    @Query(
+        "SELECT COUNT(*) FROM aggregates WHERE confidenceScore < :threshold AND isDuplicate = 0"
+    )
     suspend fun countLowConfidence(threshold: Int): Int
 
     // -- Monthly analytics queries --
@@ -95,7 +101,7 @@ interface AggregateDao {
     @Query(
         """
         SELECT COALESCE(SUM(canonicalAmountMinor), 0) FROM aggregates
-        WHERE canonicalDirection = 'CREDIT'
+        WHERE canonicalDirection = 'CREDIT' AND isDuplicate = 0
         AND canonicalTimestamp BETWEEN :startMillis AND :endMillis
         """
     )
@@ -104,7 +110,7 @@ interface AggregateDao {
     @Query(
         """
         SELECT COALESCE(SUM(canonicalAmountMinor), 0) FROM aggregates
-        WHERE canonicalDirection = 'DEBIT'
+        WHERE canonicalDirection = 'DEBIT' AND isDuplicate = 0
         AND canonicalTimestamp BETWEEN :startMillis AND :endMillis
         """
     )

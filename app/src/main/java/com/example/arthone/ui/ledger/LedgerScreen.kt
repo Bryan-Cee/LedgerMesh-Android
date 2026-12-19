@@ -287,6 +287,13 @@ fun LedgerTransactionRow(aggregate: AggregateEntity, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (aggregate.isDuplicate) {
+                Text(
+                    text = "Marked duplicate - excluded from totals",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))

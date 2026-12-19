@@ -1,8 +1,10 @@
 package com.example.arthone.data.db
 
 import androidx.room.Database
+import androidx.room.migration.Migration
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.arthone.data.db.dao.AggregateDao
 import com.example.arthone.data.db.dao.CategoryDao
 import com.example.arthone.data.db.dao.ImportSessionDao
@@ -24,7 +26,7 @@ import com.example.arthone.data.db.entity.OpsLogEntity
         OpsLogEntity::class,
         CategoryEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -34,4 +36,14 @@ abstract class ArthOneDatabase : RoomDatabase() {
     abstract fun importSessionDao(): ImportSessionDao
     abstract fun opsLogDao(): OpsLogDao
     abstract fun categoryDao(): CategoryDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE aggregates ADD COLUMN isDuplicate INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+    }
 }

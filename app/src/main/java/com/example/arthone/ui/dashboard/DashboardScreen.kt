@@ -45,6 +45,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.domain.model.TransactionDirection
+import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -413,6 +414,13 @@ fun TransactionRow(aggregate: AggregateEntity, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (aggregate.isDuplicate) {
+                Text(
+                    text = "Marked duplicate - excluded from totals",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -459,7 +467,7 @@ fun ConfidenceBadge(score: Int) {
 }
 
 /**
- * Formats a minor-unit amount (e.g. cents) into a locale-aware currency string.
+ * Formats a minor-unit amount (paise for INR) without converting through floating point.
  */
 fun formatAmount(amountMinor: Long, currency: String): String {
     val formatter = NumberFormat.getCurrencyInstance(Locale.getDefault())
@@ -468,7 +476,7 @@ fun formatAmount(amountMinor: Long, currency: String): String {
     } catch (_: Exception) {
         // Fall back to default currency if the code is not recognized
     }
-    return formatter.format(amountMinor / 100.0)
+    return formatter.format(BigDecimal.valueOf(amountMinor, 2))
 }
 
 /**
