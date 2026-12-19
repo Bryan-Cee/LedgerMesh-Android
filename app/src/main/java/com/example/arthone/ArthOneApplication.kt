@@ -14,6 +14,7 @@ class ArthOneApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        System.loadLibrary("sqlcipher")
     }
 
     override val workManagerConfiguration: Configuration

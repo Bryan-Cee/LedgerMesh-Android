@@ -13,8 +13,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import net.sqlcipher.database.SQLiteDatabase
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import android.util.Base64
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -36,7 +35,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ArthOneDatabase {
         val passphrase = getOrCreateDatabasePassphrase(context)
-        val factory = SupportFactory(passphrase)
+        val factory = SupportOpenHelperFactory(passphrase)
 
         return Room.databaseBuilder(
             context,
@@ -63,8 +62,8 @@ object DatabaseModule {
         }
 
         val passphrase = ByteArray(32).also(SecureRandom()::nextBytes)
-        val iv = ByteArray(12).also(SecureRandom()::nextBytes)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateMasterKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateMasterKey())
+        val iv = checkNotNull(cipher.iv) { "Android Keystore did not generate an IV" }
         val encrypted = cipher.doFinal(passphrase)
         val blob = byteArrayOf(iv.size.toByte()) + iv + encrypted
         prefs.edit().putString(DB_KEY_BLOB, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
