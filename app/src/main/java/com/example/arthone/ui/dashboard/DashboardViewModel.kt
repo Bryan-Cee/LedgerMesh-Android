@@ -4,12 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.arthone.data.AppPreferences
 import com.example.arthone.data.db.entity.AggregateEntity
+import com.example.arthone.data.db.entity.CategoryEntity
 import com.example.arthone.data.repository.AggregateRepository
+import com.example.arthone.data.repository.CategoryRepository
 import com.example.arthone.domain.model.TransactionDirection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -75,6 +78,7 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val aggregateRepository: AggregateRepository,
+    private val categoryRepository: CategoryRepository,
     private val appPreferences: AppPreferences
 ) : ViewModel() {
 
@@ -122,40 +126,16 @@ class DashboardViewModel @Inject constructor(
             }
         }
 
-        // Category chips from current month transactions
+        // Category chips from the user's assigned categories.
         viewModelScope.launch {
-            aggregateRepository.getAllFlow().collect { allAggregates ->
-                val now = LocalDate.now()
-                val startOfMonth = now.withDayOfMonth(1)
+            combine(aggregateRepository.getAllFlow(), categoryRepository.getAllFlow()) {
+                    allAggregates, categories ->
+                val startOfMonth = LocalDate.now().withDayOfMonth(1)
                     .atStartOfDay(ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli()
-
-                val thisMonth = allAggregates.filter { agg ->
-                    !agg.isDuplicate && (agg.canonicalTimestamp ?: 0) >= startOfMonth
-                }
-
-                val chips = mutableListOf<CategoryChip>()
-
-                // Income chip
-                val totalIncome = thisMonth
-                    .filter { it.canonicalDirection == TransactionDirection.CREDIT }
-                    .sumOf { it.canonicalAmountMinor }
-                if (totalIncome > 0) {
-                    chips.add(CategoryChip("Income", totalIncome, isIncome = true))
-                }
-
-                // Expense categories (grouped by counterparty)
-                val expenseCategories = thisMonth
-                    .filter { it.canonicalDirection == TransactionDirection.DEBIT }
-                    .groupBy { it.canonicalCounterparty ?: "Other" }
-                    .map { (name, txns) ->
-                        CategoryChip(name, txns.sumOf { it.canonicalAmountMinor })
-                    }
-                    .sortedByDescending { it.amount }
-
-                chips.addAll(expenseCategories)
-
+                buildDashboardCategories(allAggregates, categories, startOfMonth)
+            }.collect { chips ->
                 _uiState.update { it.copy(categories = chips) }
             }
         }
@@ -176,4 +156,33 @@ class DashboardViewModel @Inject constructor(
                 }
         }
     }
+}
+
+internal fun buildDashboardCategories(
+    aggregates: List<AggregateEntity>,
+    categories: List<CategoryEntity>,
+    monthStartMillis: Long
+): List<CategoryChip> {
+    val thisMonth = aggregates.filter { aggregate ->
+        !aggregate.isDuplicate &&
+            (aggregate.canonicalTimestamp ?: 0L) >= monthStartMillis
+    }
+    val chips = mutableListOf<CategoryChip>()
+    val totalIncome = thisMonth
+        .filter { it.canonicalDirection == TransactionDirection.CREDIT }
+        .sumOf { it.canonicalAmountMinor }
+    if (totalIncome > 0) chips.add(CategoryChip("Income", totalIncome, isIncome = true))
+
+    val namesById = categories.associate { it.categoryId to it.name }
+    val expenses = thisMonth
+        .filter { it.canonicalDirection == TransactionDirection.DEBIT }
+        .groupBy { aggregate ->
+            aggregate.categoryId?.let(namesById::get) ?: "Uncategorized"
+        }
+        .map { (name, transactions) ->
+            CategoryChip(name, transactions.sumOf { it.canonicalAmountMinor })
+        }
+        .sortedWith(compareByDescending<CategoryChip> { it.amount }.thenBy { it.name })
+    chips.addAll(expenses)
+    return chips
 }

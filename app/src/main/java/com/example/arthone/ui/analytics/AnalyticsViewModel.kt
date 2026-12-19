@@ -2,12 +2,16 @@ package com.example.arthone.ui.analytics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.arthone.data.db.entity.AggregateEntity
+import com.example.arthone.data.db.entity.CategoryEntity
 import com.example.arthone.data.repository.AggregateRepository
+import com.example.arthone.data.repository.CategoryRepository
 import com.example.arthone.domain.model.TransactionDirection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -37,7 +41,8 @@ data class AnalyticsUiState(
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
-    private val aggregateRepository: AggregateRepository
+    private val aggregateRepository: AggregateRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
@@ -92,33 +97,44 @@ class AnalyticsViewModel @Inject constructor(
             }
         }
 
-        // Category breakdown from all transactions
+        // Category breakdown uses the user's confirmed category assignments.
         viewModelScope.launch {
-            aggregateRepository.getAllFlow().collect { aggregates ->
-                val debits = aggregates.filter {
-                    !it.isDuplicate && it.canonicalDirection == TransactionDirection.DEBIT
-                }
-                val totalDebit = debits.sumOf { it.canonicalAmountMinor }
-
-                val breakdown = debits
-                    .groupBy { it.canonicalCounterparty ?: "Uncategorized" }
-                    .map { (category, txns) ->
-                        val amount = txns.sumOf { it.canonicalAmountMinor }
-                        CategoryBreakdown(
-                            category = category,
-                            amount = amount,
-                            percentage = if (totalDebit > 0) {
-                                (amount.toFloat() / totalDebit) * 100f
-                            } else {
-                                0f
-                            }
-                        )
-                    }
-                    .sortedByDescending { it.amount }
-                    .take(10)
-
+            combine(aggregateRepository.getAllFlow(), categoryRepository.getAllFlow()) {
+                    aggregates, categories ->
+                buildCategoryBreakdown(aggregates, categories)
+            }.collect { breakdown ->
                 _uiState.update { it.copy(categoryBreakdown = breakdown) }
             }
         }
     }
+}
+
+internal fun buildCategoryBreakdown(
+    aggregates: List<AggregateEntity>,
+    categories: List<CategoryEntity>
+): List<CategoryBreakdown> {
+    val debits = aggregates.filter {
+        !it.isDuplicate && it.canonicalDirection == TransactionDirection.DEBIT
+    }
+    val totalDebit = debits.sumOf { it.canonicalAmountMinor }
+    val namesById = categories.associate { it.categoryId to it.name }
+
+    return debits
+        .groupBy { aggregate ->
+            aggregate.categoryId?.let(namesById::get) ?: "Uncategorized"
+        }
+        .map { (category, transactions) ->
+            val amount = transactions.sumOf { it.canonicalAmountMinor }
+            CategoryBreakdown(
+                category = category,
+                amount = amount,
+                percentage = if (totalDebit > 0) {
+                    (amount.toFloat() / totalDebit) * 100f
+                } else {
+                    0f
+                }
+            )
+        }
+        .sortedWith(compareByDescending<CategoryBreakdown> { it.amount }.thenBy { it.category })
+        .take(10)
 }
