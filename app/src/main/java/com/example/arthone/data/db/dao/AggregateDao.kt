@@ -37,7 +37,9 @@ interface AggregateDao {
     @Query(
         """
         SELECT * FROM aggregates
-        WHERE confidenceScore < :threshold AND isDuplicate = 0
+        WHERE confidenceScore < :threshold
+            AND isDuplicate = 0
+            AND reviewStatus = 'PENDING'
         ORDER BY confidenceScore ASC
         """
     )
@@ -92,7 +94,12 @@ interface AggregateDao {
     suspend fun count(): Int
 
     @Query(
-        "SELECT COUNT(*) FROM aggregates WHERE confidenceScore < :threshold AND isDuplicate = 0"
+        """
+        SELECT COUNT(*) FROM aggregates
+        WHERE confidenceScore < :threshold
+            AND isDuplicate = 0
+            AND reviewStatus = 'PENDING'
+        """
     )
     suspend fun countLowConfidence(threshold: Int): Int
 

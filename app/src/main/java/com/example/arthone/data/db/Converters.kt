@@ -3,6 +3,7 @@ package com.example.arthone.data.db
 import androidx.room.TypeConverter
 import com.example.arthone.domain.model.ImportStatus
 import com.example.arthone.domain.model.OperationType
+import com.example.arthone.domain.model.ReviewStatus
 import com.example.arthone.domain.model.SourceType
 import com.example.arthone.domain.model.TransactionDirection
 
@@ -35,4 +36,10 @@ class Converters {
 
     @TypeConverter
     fun toOperationType(value: String): OperationType = OperationType.valueOf(value)
+
+    @TypeConverter
+    fun fromReviewStatus(value: ReviewStatus): String = value.name
+
+    @TypeConverter
+    fun toReviewStatus(value: String): ReviewStatus = ReviewStatus.valueOf(value)
 }

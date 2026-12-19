@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.ColumnInfo
+import com.example.arthone.domain.model.ReviewStatus
 import com.example.arthone.domain.model.TransactionDirection
 import java.time.Instant
 import java.util.UUID
@@ -14,7 +15,8 @@ import java.util.UUID
  *
  * The "canonical" fields represent the best-known values after merging.
  * [confidenceScore] (0-100) indicates how certain the system is that
- * all linked observations truly belong together.
+ * all linked observations truly belong together. [reviewStatus] records
+ * the user's separate review decision.
  */
 @Entity(
     tableName = "aggregates",
@@ -38,13 +40,15 @@ data class AggregateEntity(
     val canonicalReference: String?,
     val canonicalCounterparty: String?,
     val canonicalAccountHint: String?,
-    /** Reconciliation confidence, 0 (lowest) to 100 (highest / user-confirmed). */
+    /** Reconciliation confidence, 0 (lowest) to 100 (highest). */
     val confidenceScore: Int,
     val categoryId: String?,
     val userNotes: String?,
     val observationCount: Int = 1,
     @ColumnInfo(defaultValue = "0")
     val isDuplicate: Boolean = false,
+    @ColumnInfo(defaultValue = "'PENDING'")
+    val reviewStatus: ReviewStatus = ReviewStatus.PENDING,
     val createdAt: Long = Instant.now().toEpochMilli(),
     val updatedAt: Long = Instant.now().toEpochMilli()
 )

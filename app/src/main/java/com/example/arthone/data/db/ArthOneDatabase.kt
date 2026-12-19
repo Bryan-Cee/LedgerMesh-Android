@@ -26,7 +26,7 @@ import com.example.arthone.data.db.entity.OpsLogEntity
         OpsLogEntity::class,
         CategoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -42,6 +42,14 @@ abstract class ArthOneDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE aggregates ADD COLUMN isDuplicate INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE aggregates ADD COLUMN reviewStatus TEXT NOT NULL DEFAULT 'PENDING'"
                 )
             }
         }

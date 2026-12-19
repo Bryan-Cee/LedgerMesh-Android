@@ -8,6 +8,7 @@ import com.example.arthone.data.repository.AggregateRepository
 import com.example.arthone.data.repository.ObservationRepository
 import com.example.arthone.data.repository.OpsLogRepository
 import com.example.arthone.domain.model.OperationType
+import com.example.arthone.domain.model.ReviewStatus
 import com.example.arthone.domain.model.TransactionDirection
 import java.time.Instant
 import java.util.UUID
@@ -243,13 +244,17 @@ class TransactionOperationsUseCase @Inject constructor(
         true
     }
 
-    suspend fun markReviewed(aggregateId: String, note: String) = database.withTransaction {
-        val aggregate = aggregateRepository.getById(aggregateId) ?: return@withTransaction
+    suspend fun markReviewed(aggregateId: String, status: ReviewStatus) = database.withTransaction {
+        require(status != ReviewStatus.PENDING) { "A review decision must be final" }
+        val aggregate = requireNotNull(aggregateRepository.getById(aggregateId)) {
+            "Transaction not found"
+        }
+        require(!aggregate.isDuplicate) { "Restore duplicate transactions before reviewing them" }
+        if (aggregate.reviewStatus == status) return@withTransaction
         val now = Instant.now().toEpochMilli()
         aggregateRepository.update(
             aggregate.copy(
-                confidenceScore = 100,
-                userNotes = note,
+                reviewStatus = status,
                 updatedAt = now
             )
         )
@@ -258,8 +263,8 @@ class TransactionOperationsUseCase @Inject constructor(
                 operationType = OperationType.EDIT_FIELD,
                 targetAggregateId = aggregateId,
                 fieldName = "reviewStatus",
-                oldValue = aggregate.confidenceScore.toString(),
-                newValue = "confirmed"
+                oldValue = aggregate.reviewStatus.name,
+                newValue = status.name
             )
         )
     }
