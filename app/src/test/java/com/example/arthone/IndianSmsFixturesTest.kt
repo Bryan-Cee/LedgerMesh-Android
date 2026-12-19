@@ -2,8 +2,11 @@ package com.example.arthone
 
 import com.example.arthone.domain.model.TransactionDirection
 import com.example.arthone.domain.usecase.FingerprintGenerator
+import com.example.arthone.ingestion.sms.CaptureGroups
 import com.example.arthone.ingestion.sms.SmsMessage
 import com.example.arthone.ingestion.sms.SmsParser
+import com.example.arthone.ingestion.sms.SmsPattern
+import com.example.arthone.ingestion.sms.SenderProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -71,6 +74,67 @@ class IndianSmsFixturesTest {
         assertNull(negative.observation)
     }
 
+    @Test
+    fun triesLowerPrioritySenderProfileWhenFirstProfileCannotParseAmount() {
+        parser.updateProfiles(
+            listOf(
+                profile("strict", """Rs\.([\d.]+) debited""", "DEBIT", priority = 10),
+                profile("fallback", """Rs\.([\d.]+) credited""", "CREDIT", priority = 1)
+            )
+        )
+
+        val result = parse("BANK", "Rs.123.456 debited; Rs.12.34 credited")
+
+        assertNotNull(result.observation)
+        assertEquals(1234L, result.observation?.amountMinor)
+        assertEquals(TransactionDirection.CREDIT, result.observation?.direction)
+        assertEquals("fallback", result.matchedProfile)
+    }
+
+    @Test
+    fun triesContentProfileWhenMatchingSenderProfileFailsToParse() {
+        parser.updateProfiles(
+            listOf(
+                profile("sender", """Rs\.([\d.]+) debited""", "DEBIT", priority = 10),
+                SenderProfile(
+                    id = "generic",
+                    name = "Generic",
+                    senderAddresses = emptyList(),
+                    patterns = listOf(
+                        SmsPattern(
+                            name = "credit",
+                            regex = """Rs\.([\d.]+) credited""",
+                            direction = "CREDIT",
+                            captureGroups = CaptureGroups(amount = 1)
+                        )
+                    )
+                )
+            )
+        )
+
+        val result = parse("BANK", "Rs.123.456 debited; Rs.12.34 credited")
+
+        assertNotNull(result.observation)
+        assertEquals(1234L, result.observation?.amountMinor)
+        assertEquals("generic", result.matchedProfile)
+    }
+
     private fun parse(sender: String, body: String) =
         parser.parse(SmsMessage(id = 1, sender = sender, body = body, dateMillis = timestamp), "fixture")
+
+    private fun profile(id: String, regex: String, direction: String, priority: Int) =
+        SenderProfile(
+            id = id,
+            name = id,
+            senderAddresses = listOf("BANK"),
+            priority = priority,
+            patterns = listOf(
+                SmsPattern(
+                    name = "transaction",
+                    regex = regex,
+                    direction = direction,
+                    captureGroups = CaptureGroups(amount = 1)
+                )
+            )
+        )
 }

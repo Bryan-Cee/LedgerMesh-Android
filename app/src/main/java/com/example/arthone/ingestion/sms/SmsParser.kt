@@ -42,10 +42,8 @@ data class SmsParseResult(
  * Parses SMS messages into [ObservationEntity] records by matching the
  * sender address and body against a prioritised list of [SenderProfile]s.
  *
- * The parser tries each pattern within the matched profile in order and
- * returns the first successful extraction. If no sender-matched profile
- * is found, it falls back to content-only profiles (those with empty
- * [SenderProfile.senderAddresses]).
+ * Sender-matched profiles are tried in priority order, followed by content-only
+ * profiles, until one successfully parses the message.
  *
  * Thread-safe: the [profiles] list is replaced atomically via [updateProfiles].
  */
@@ -73,36 +71,39 @@ class SmsParser @Inject constructor(
      * @return A [SmsParseResult] with either a parsed observation or an error message.
      */
     fun parse(sms: SmsMessage, importSessionId: String): SmsParseResult {
-        val activeProfiles = profiles.filter { it.enabled }
+        val activeProfiles = profiles.filter { it.enabled }.sortedByDescending { it.priority }
 
-        // 1. Try profiles whose sender addresses match the SMS sender
-        val senderMatchedProfile = activeProfiles
+        val senderMatchedProfiles = activeProfiles
             .filter { it.senderAddresses.isNotEmpty() }
-            .firstOrNull { profile ->
+            .filter { profile ->
                 profile.senderAddresses.any { addr ->
                     sms.sender.equals(addr, ignoreCase = true) ||
                         sms.sender.contains(addr, ignoreCase = true)
                 }
             }
 
-        if (senderMatchedProfile != null) {
-            return tryParseWithProfile(sms, senderMatchedProfile, importSessionId)
+        var lastFailure: SmsParseResult? = null
+        for (profile in senderMatchedProfiles) {
+            val result = tryParseWithProfile(sms, profile, importSessionId)
+            if (result.observation != null) return result
+            lastFailure = result
         }
 
-        // 2. Fall back to content-only profiles (empty sender list)
-        val genericProfile = activeProfiles
+        val genericProfiles = activeProfiles
             .filter { it.senderAddresses.isEmpty() }
-            .firstOrNull { profile ->
+            .filter { profile ->
                 profile.patterns.any { pattern ->
                     Regex(pattern.regex, RegexOption.IGNORE_CASE).containsMatchIn(sms.body)
                 }
             }
 
-        if (genericProfile != null) {
-            return tryParseWithProfile(sms, genericProfile, importSessionId)
+        for (profile in genericProfiles) {
+            val result = tryParseWithProfile(sms, profile, importSessionId)
+            if (result.observation != null) return result
+            lastFailure = result
         }
 
-        return SmsParseResult(
+        return lastFailure ?: SmsParseResult(
             observation = null,
             matchedProfile = null,
             matchedPattern = null,
