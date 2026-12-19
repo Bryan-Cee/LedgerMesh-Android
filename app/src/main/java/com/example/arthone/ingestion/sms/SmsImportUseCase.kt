@@ -7,6 +7,8 @@ import com.example.arthone.data.repository.ObservationRepository
 import com.example.arthone.domain.model.ImportStatus
 import com.example.arthone.domain.model.SourceType
 import com.example.arthone.domain.usecase.ReconciliationEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,72 +57,89 @@ class SmsImportUseCase @Inject constructor(
     /**
      * Full inbox scan -- reads all SMS matching known sender profiles.
      */
-    suspend fun importAll(): SmsImportResult {
-        val messages = smsReader.readMessages()
-        return processMessages(messages, "SMS inbox (full scan)")
-    }
+    suspend fun importAll(): SmsImportResult =
+        processMessages("SMS inbox (full scan)", afterTimestamp = null)
 
     /**
-     * Incremental scan -- reads only SMS newer than [afterTimestamp].
+     * Incremental scan -- includes SMS at the [afterTimestamp] boundary.
      */
-    suspend fun importSince(afterTimestamp: Long): SmsImportResult {
-        val messages = smsReader.readMessages(
-            afterTimestamp = afterTimestamp
-        )
-        return processMessages(messages, "SMS inbox (incremental)")
-    }
+    suspend fun importSince(afterTimestamp: Long): SmsImportResult =
+        processMessages("SMS inbox (incremental)", afterTimestamp)
 
     private suspend fun processMessages(
-        messages: List<SmsMessage>,
-        sourceDescription: String
+        sourceDescription: String,
+        afterTimestamp: Long?
     ): SmsImportResult {
         val session = ImportSessionEntity(
             sourceType = SourceType.SMS,
             sourceLocator = sourceDescription,
             status = ImportStatus.PROCESSING,
-            totalRecords = messages.size
+            totalRecords = 0
         )
         importSessionRepository.insert(session)
 
-        val observations = mutableListOf<ObservationEntity>()
-        val errors = mutableListOf<String>()
+        var totalScanned = 0
+        var importedCount = 0
+        var skippedCount = 0
         var unmatchedCount = 0
+        try {
+            val lastScannedTimestamp = withContext(Dispatchers.IO) {
+                smsReader.readMessagesInBatches(afterTimestamp = afterTimestamp) { batch ->
+                    totalScanned += batch.size
 
-        for (sms in messages) {
-            val result = smsParser.parse(sms, session.sessionId)
-            if (result.observation != null) {
-                observations.add(result.observation)
-            } else if (result.error != null) {
-                unmatchedCount++
+                    val observations = mutableListOf<ObservationEntity>()
+                    for (sms in batch) {
+                        val result = smsParser.parse(sms, session.sessionId)
+                        if (result.observation != null) {
+                            observations.add(result.observation)
+                        } else if (result.error != null) {
+                            unmatchedCount++
+                        }
+                    }
+
+                    val insertResults = observationRepository.insertAll(observations)
+                    importedCount += insertResults.count { it != -1L }
+                    skippedCount += insertResults.count { it == -1L }
+                    reconciliationEngine.reconcileAll()
+                }
             }
-        }
 
-        // Batch insert; duplicates are silently skipped via IGNORE conflict strategy
-        val insertResults = observationRepository.insertAll(observations)
-        val importedCount = insertResults.count { it != -1L }
-        val skippedCount = insertResults.count { it == -1L }
-
-        importSessionRepository.update(
-            session.copy(
-                status = ImportStatus.COMPLETED,
-                importedRecords = importedCount,
-                skippedRecords = skippedCount,
-                failedRecords = unmatchedCount,
-                completedAt = Instant.now().toEpochMilli()
+            importSessionRepository.update(
+                session.copy(
+                    status = ImportStatus.COMPLETED,
+                    totalRecords = totalScanned,
+                    importedRecords = importedCount,
+                    skippedRecords = skippedCount,
+                    failedRecords = unmatchedCount,
+                    completedAt = Instant.now().toEpochMilli()
+                )
             )
-        )
 
-        // Link new observations into aggregates
-        reconciliationEngine.reconcileAll()
-
-        return SmsImportResult(
-            sessionId = session.sessionId,
-            totalScanned = messages.size,
-            importedCount = importedCount,
-            skippedCount = skippedCount,
-            unmatchedCount = unmatchedCount,
-            errors = errors,
-            lastScannedTimestamp = messages.maxOfOrNull { it.dateMillis }
-        )
+            return SmsImportResult(
+                sessionId = session.sessionId,
+                totalScanned = totalScanned,
+                importedCount = importedCount,
+                skippedCount = skippedCount,
+                unmatchedCount = unmatchedCount,
+                errors = emptyList(),
+                lastScannedTimestamp = lastScannedTimestamp
+            )
+        } catch (e: Exception) {
+            try {
+                importSessionRepository.update(
+                    session.copy(
+                        status = ImportStatus.FAILED,
+                        totalRecords = totalScanned,
+                        importedRecords = importedCount,
+                        skippedRecords = skippedCount,
+                        failedRecords = unmatchedCount,
+                        completedAt = Instant.now().toEpochMilli()
+                    )
+                )
+            } catch (statusUpdateError: Exception) {
+                e.addSuppressed(statusUpdateError)
+            }
+            throw e
+        }
     }
 }
