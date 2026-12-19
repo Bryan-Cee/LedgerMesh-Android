@@ -74,14 +74,16 @@ fun MonthFilter.toMillisRange(
     }
 }
 
-private fun parseMinorUnits(value: String): Long? {
+internal fun parseMinorUnits(value: String): Long? {
     if (value.isBlank()) return null
     return try {
         BigDecimal(value.trim())
-            .multiply(BigDecimal(100))
-            .setScale(0, RoundingMode.HALF_UP)
+            .setScale(2, RoundingMode.UNNECESSARY)
+            .movePointRight(2)
             .longValueExact()
-    } catch (_: Exception) {
+    } catch (_: NumberFormatException) {
+        null
+    } catch (_: ArithmeticException) {
         null
     }
 }

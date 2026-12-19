@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+private val amountInputPattern = Regex("^(?:\\d{0,16}|\\d{1,16}\\.\\d{0,2}|\\.\\d{1,2})$")
+
 @Composable
 fun AccountPickerDialog(
     availableAccounts: List<String>,
@@ -210,7 +212,11 @@ fun AdvancedFilterSheet(
             ) {
                 OutlinedTextField(
                     value = draft.minAmount,
-                    onValueChange = { draft = draft.copy(minAmount = it) },
+                    onValueChange = {
+                        if (amountInputPattern.matches(it)) {
+                            draft = draft.copy(minAmount = it)
+                        }
+                    },
                     label = { Text("Min") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -218,7 +224,11 @@ fun AdvancedFilterSheet(
                 )
                 OutlinedTextField(
                     value = draft.maxAmount,
-                    onValueChange = { draft = draft.copy(maxAmount = it) },
+                    onValueChange = {
+                        if (amountInputPattern.matches(it)) {
+                            draft = draft.copy(maxAmount = it)
+                        }
+                    },
                     label = { Text("Max") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
