@@ -1,0 +1,11 @@
+instructions: |
+  ArthOne is a local-first Android finance app. Keep SMS parsing and financial data processing on-device.
+  Never send SMS content or identifiers to cloud AI, external APIs, or remote logging. Use synthetic SMS in tests and reports; do not commit real SMS exports or personal identifiers.
+  Keep transaction direction separate from event type and reporting treatment. Do not infer income from every credit or expense from every debit.
+  Categories and duplicate decisions remain user-controlled. Preserve raw SMS evidence when normalizing counterparties.
+
+scripts:
+  - name: Run unit tests
+    command: .\gradlew.bat :app:testDebugUnitTest
+  - name: Build debug APK
+    command: .\gradlew.bat :app:assembleDebug
