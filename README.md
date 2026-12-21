@@ -1,10 +1,10 @@
-# LedgerMesh
+# ArthOne
 
-A fully offline Android personal finance app that aggregates transactions from SMS messages, CSV files, and PDF statements into a single encrypted ledger. No internet permission — your financial data never leaves your device.
+A fully local Android personal finance app that aggregates Indian bank and UPI transactions from SMS messages into an encrypted ledger. No internet permission — your financial data never leaves your device.
 
 ## Features
 
-- **Multi-source ingestion** — Import transactions from bank SMS messages, CSV exports, and PDF statements
+- **SMS-only ingestion** — Import transactions from Indian bank and UPI SMS messages
 - **Smart reconciliation** — CRDT-based engine automatically detects and merges duplicate transactions across sources, with confidence scoring
 - **Encrypted storage** — All data stored in a SQLCipher-encrypted Room database
 - **Dashboard** — At-a-glance balance, spending by category, and a review banner for low-confidence matches
@@ -22,7 +22,7 @@ A fully offline Android personal finance app that aggregates transactions from S
 | DI | Hilt |
 | Database | Room + SQLCipher |
 | Background work | WorkManager |
-| Ingestion | OpenCSV, PdfBox Android |
+| Ingestion | Android SMS content provider, Kotlin regex parsing |
 | Serialization | Kotlinx Serialization |
 
 - **Language:** Kotlin 2.0.21
@@ -33,7 +33,7 @@ A fully offline Android personal finance app that aggregates transactions from S
 ## Architecture
 
 ```
-com.example.ledgermesh/
+com.example.arthone/
 ├── data/
 │   ├── db/entity/      # Room entities (Observation, Aggregate, OpsLog, etc.)
 │   ├── db/dao/          # Data access objects
@@ -42,12 +42,11 @@ com.example.ledgermesh/
 │   ├── model/           # Enums (SourceType, TransactionDirection, etc.)
 │   └── usecase/         # Business logic (ReconciliationEngine, TransactionOps)
 ├── ingestion/
-│   ├── csv/             # CSV parsing and import
 │   └── sms/             # SMS parsing, reader, sender profiles
 ├── ui/
 │   ├── dashboard/       # Home screen with balance and categories
 │   ├── ledger/          # Transaction list with search and filters
-│   ├── import_center/   # Import flow for SMS, PDF, and CSV
+│   ├── import_center/   # SMS scan and import flow
 │   ├── analytics/       # Trends and category charts
 │   ├── detail/          # Transaction detail with edit/split/merge
 │   ├── review/          # Review queue for low-confidence matches

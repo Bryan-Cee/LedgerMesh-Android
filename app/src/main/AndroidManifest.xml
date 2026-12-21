@@ -11,20 +11,20 @@
         tools:node="remove" />
 
     <application
-        android:name=".LedgerMeshApplication"
-        android:allowBackup="true"
+        android:name=".ArthOneApplication"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LedgerMesh">
+        android:theme="@style/Theme.ArthOne">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.LedgerMesh">
+            android:theme="@style/Theme.ArthOne">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -34,7 +34,7 @@
 
         <!--
             Remove the default WorkManager initializer so that our custom
-            Configuration.Provider in LedgerMeshApplication is used instead.
+            Configuration.Provider in ArthOneApplication is used instead.
         -->
         <provider
             android:name="androidx.startup.InitializationProvider"

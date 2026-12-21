@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LedgerMesh"
+rootProject.name = "ArthOne"
 include(":app")
