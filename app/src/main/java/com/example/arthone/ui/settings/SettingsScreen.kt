@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.arthone.ingestion.sms.SenderProfile
+import com.example.arthone.ui.dashboard.formatAmount
 
 @Composable
 fun SettingsScreen(
@@ -721,7 +722,7 @@ private fun formatTimeWindow(hours: Int): String = when {
 
 private fun formatAmountTolerance(cents: Int): String = when (cents) {
     0 -> "Exact match"
-    else -> "$${cents / 100}.${"%02d".format(cents % 100)}"
+    else -> formatAmount(cents.toLong(), "INR")
 }
 
 // ---------------------------------------------------------------------------
