@@ -55,6 +55,7 @@ import com.example.arthone.ui.dashboard.formatAmount
 
 @Composable
 fun SettingsScreen(
+    onNavigateToTestBench: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -227,6 +228,16 @@ fun SettingsScreen(
                 SettingsChevronRow(
                     title = "Ingestion Profiles",
                     onClick = { showProfilesDialog = true }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+
+            item { SectionHeader(title = "TESTING") }
+
+            item {
+                SettingsChevronRow(
+                    title = "Classification Test Bench",
+                    onClick = onNavigateToTestBench
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }

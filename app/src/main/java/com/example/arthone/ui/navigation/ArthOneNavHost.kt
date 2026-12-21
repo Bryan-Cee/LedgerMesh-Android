@@ -14,9 +14,11 @@ import com.example.arthone.ui.import_center.ImportScreen
 import com.example.arthone.ui.ledger.LedgerScreen
 import com.example.arthone.ui.review.ReviewQueueScreen
 import com.example.arthone.ui.settings.SettingsScreen
+import com.example.arthone.ui.testbench.ClassificationTestBenchScreen
 
 /** Route constant for the review queue (not a bottom-nav destination). */
 const val REVIEW_QUEUE_ROUTE = "review_queue"
+const val CLASSIFICATION_TEST_BENCH_ROUTE = "classification_test_bench"
 
 /**
  * Central navigation host that maps each [Screen] route to its composable destination.
@@ -48,7 +50,12 @@ fun ArthOneNavHost(
             AnalyticsScreen()
         }
         composable(Screen.SETTINGS.route) {
-            SettingsScreen()
+            SettingsScreen(
+                onNavigateToTestBench = { navController.navigate(CLASSIFICATION_TEST_BENCH_ROUTE) }
+            )
+        }
+        composable(CLASSIFICATION_TEST_BENCH_ROUTE) {
+            ClassificationTestBenchScreen(onNavigateBack = { navController.popBackStack() })
         }
         composable(REVIEW_QUEUE_ROUTE) {
             ReviewQueueScreen(
