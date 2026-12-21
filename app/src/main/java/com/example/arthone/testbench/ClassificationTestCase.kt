@@ -13,6 +13,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.jsonPrimitive
+import com.example.arthone.ingestion.sms.SmsParseDisposition
 
 @Serializable
 data class ClassificationTestCase(
@@ -81,7 +82,8 @@ data class DatasetValidation(
 enum class FieldCheckStatus {
     MATCH,
     MISMATCH,
-    UNSUPPORTED
+    UNSUPPORTED,
+    NOT_ASSERTED
 }
 
 @Serializable
@@ -98,7 +100,10 @@ data class ClassificationTestCaseResult(
     val actualDirection: String?,
     val actualEventType: String?,
     val actualAmount: String?,
-    val actualMerchant: String?,
+    @SerialName("actual_raw_counterparty")
+    val actualRawCounterparty: String?,
+    @SerialName("actual_normalized_merchant")
+    val actualNormalizedMerchant: String?,
     val actualCategory: String?,
     val actualSubcategory: String?,
     val actualIncomeCategory: String?,
@@ -106,6 +111,7 @@ data class ClassificationTestCaseResult(
     val actualReportingTreatment: String?,
     val actualReviewRequired: Boolean?,
     val actualDuplicateStatus: Boolean?,
+    val parserDisposition: SmsParseDisposition,
     val parserProfile: String?,
     val parserPattern: String?,
     val extractionConfidencePercent: Int?,
@@ -113,7 +119,9 @@ data class ClassificationTestCaseResult(
     val fieldChecks: List<FieldCheck>
 ) {
     val passed: Boolean
-        get() = fieldChecks.all { it.status == FieldCheckStatus.MATCH }
+        get() = fieldChecks.all {
+            it.status == FieldCheckStatus.MATCH || it.status == FieldCheckStatus.NOT_ASSERTED
+        }
 
     val hasAssertions: Boolean
         get() = fieldChecks.any { it.expected != null }

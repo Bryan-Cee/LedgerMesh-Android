@@ -21,6 +21,8 @@ import javax.inject.Singleton
  * @property importedCount Observations successfully inserted (new records).
  * @property skippedCount Observations skipped because they already exist
  *   (deduplicated via content hash unique constraint).
+ * @property excludedCount Pending, failed, and non-financial messages identified
+ *   by the parser and intentionally not inserted as transactions.
  * @property unmatchedCount Messages that could not be parsed by any profile.
  * @property errors Human-readable error messages for diagnostic display.
  */
@@ -29,6 +31,7 @@ data class SmsImportResult(
     val totalScanned: Int,
     val importedCount: Int,
     val skippedCount: Int,
+    val excludedCount: Int,
     val unmatchedCount: Int,
     val errors: List<String>,
     val lastScannedTimestamp: Long? = null
@@ -81,6 +84,7 @@ class SmsImportUseCase @Inject constructor(
         var totalScanned = 0
         var importedCount = 0
         var skippedCount = 0
+        var excludedCount = 0
         var unmatchedCount = 0
         try {
             val lastScannedTimestamp = withContext(Dispatchers.IO) {
@@ -90,10 +94,16 @@ class SmsImportUseCase @Inject constructor(
                     val observations = mutableListOf<ObservationEntity>()
                     for (sms in batch) {
                         val result = smsParser.parse(sms, session.sessionId)
-                        if (result.observation != null) {
-                            observations.add(result.observation)
-                        } else if (result.error != null) {
-                            unmatchedCount++
+                        when (result.disposition) {
+                            SmsParseDisposition.POSTED_TRANSACTION -> {
+                                result.observation?.let(observations::add) ?: run {
+                                    unmatchedCount++
+                                }
+                            }
+                            SmsParseDisposition.PENDING_TRANSACTION,
+                            SmsParseDisposition.FAILED_PAYMENT,
+                            SmsParseDisposition.NON_FINANCIAL -> excludedCount++
+                            SmsParseDisposition.UNMATCHED -> unmatchedCount++
                         }
                     }
 
@@ -120,6 +130,7 @@ class SmsImportUseCase @Inject constructor(
                 totalScanned = totalScanned,
                 importedCount = importedCount,
                 skippedCount = skippedCount,
+                excludedCount = excludedCount,
                 unmatchedCount = unmatchedCount,
                 errors = emptyList(),
                 lastScannedTimestamp = lastScannedTimestamp

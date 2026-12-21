@@ -38,7 +38,7 @@ EVT-006,AXISBK,"INR 14,500.00 debited for loan principal repayment Ref EVT036",D
 EVT-007,HDFCBK,"Rs. 2,00,000.00 credited from DEMO BANK personal loan disbursement UTR EVT037",CREDIT,LOAN_RECEIVED,200000.00,DEMO BANK personal loan disbursement,,,Loan Received,Personal loan,LIABILITY_MOVEMENT,false,false,Personal loan disbursement; not genuine income
 EVT-008,SYNBANK,"INR 40,000.00 debited to landlord for refundable house security deposit Ref EVT038",DEBIT,REFUNDABLE_SECURITY_DEPOSIT,40000.00,landlord,,,,,ASSET_MOVEMENT,false,false,Refundable house security deposit
 EVT-009,SBIINB,"Rs. 5,000.00 withdrawn from account at ATM Ref EVT039",DEBIT,CASH_WITHDRAWAL,5000.00,ATM,,,,,TRANSFER,false,false,ATM cash withdrawal
-EVT-010,SYNBANK,"Rs. 5,000.00 deposited to own bank account from cash Ref EVT040",CREDIT,CASH_DEPOSIT,5000.00,own bank account from cash,,,,,TRANSFER,false,false,Cash deposit into the user's own bank account
+EVT-010,SYNBANK,"Rs. 5,000.00 deposited to own bank account from cash Ref EVT040",CREDIT,CASH_DEPOSIT,5000.00,,,,,,TRANSFER,false,false,Cash deposit into the user's own bank account
 EDGE-041,HDFCBK,"Rs. 1,299.00 credited by AMAZON as purchase refund Ref EDGE041",CREDIT,REFUND,1299.00,AMAZON as purchase refund,,,Refunds & Reversals,Merchant refund,CONTRA_EXPENSE,false,false,Amazon refund linked by reference
 EDGE-042,UPI,INR 540.00 credited from UPI failed transaction reversal Ref EDGE042,CREDIT,TRANSACTION_REVERSAL,540.00,UPI failed transaction reversal,,,Refunds & Reversals,Reversal,CONTRA_EXPENSE,false,false,Failed UPI transaction reversal
 EDGE-043,ICICIB,Rs. 150.00 credited by card cashback reward Ref EDGE043,CREDIT,CREDIT_CARD_REWARD_CASHBACK,150.00,card cashback reward,,,,,REWARD_NOT_INCOME,true,false,Credit-card cashback reward

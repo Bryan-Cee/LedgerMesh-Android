@@ -29,6 +29,7 @@ class ClassificationTestBenchTest {
         assertEquals(10, validation.validRecords.count { it.testCaseId.startsWith("EDGE-") })
         assertEquals(50, validation.validRecords.map { it.smsBody }.toSet().size)
         assertEquals(1, validation.validRecords.count { it.expectedDuplicateStatus == true })
+        assertNull(validation.validRecords.first { it.testCaseId == "EVT-010" }.expectedMerchant)
     }
 
     @Test
@@ -67,15 +68,61 @@ class ClassificationTestBenchTest {
         val cases = ClassificationTestDataCodec.parseJson(baselineJson()).validRecords
         val run = ClassificationTestRunner(SmsParser(FingerprintGenerator())).run(cases)
         val grocery = run.results.first { it.testCase.testCaseId == "EXP-001" }
+        val duplicateAlert = run.results.first { it.testCase.testCaseId == "EDGE-047" }
+        val cashDeposit = run.results.first { it.testCase.testCaseId == "EVT-010" }
+        val refund = run.results.first { it.testCase.testCaseId == "EDGE-041" }
         val income = run.results.first { it.testCase.testCaseId == "INC-001" }
         val eventMetric = run.metrics.first { it.name == "Event detection" }
         val incomeMetric = run.metrics.first { it.name == "Income classification accuracy" }
         val duplicateMetric = run.metrics.first { it.name == "Duplicate detection accuracy" }
+        val directionMetric = run.metrics.first { it.name == "Direction detection" }
+        val amountMetric = run.metrics.first { it.name == "Amount extraction" }
+        val merchantMetric = run.metrics.first { it.name == "Merchant extraction" }
         assertEquals(50, run.results.size)
+        assertEquals(0, run.passedCount)
+        assertEquals(50, run.failedCount)
+        assertEquals(48, directionMetric.matchedCount)
+        assertEquals(0, directionMetric.mismatchCount)
+        assertEquals(48, amountMetric.matchedCount)
+        assertEquals(0, amountMetric.mismatchCount)
+        assertEquals(39, merchantMetric.matchedCount)
+        assertEquals(9, merchantMetric.mismatchCount)
         assertEquals("DEBIT", grocery.actualDirection)
         assertEquals("1240.50", grocery.actualAmount)
+        assertEquals("RAVI GROCERY via UPI", grocery.actualRawCounterparty)
+        assertEquals("RAVI GROCERY", grocery.actualNormalizedMerchant)
+        assertEquals("RAVI GROCERY for UPI purchase", duplicateAlert.actualRawCounterparty)
+        assertEquals("RAVI GROCERY", duplicateAlert.actualNormalizedMerchant)
+        assertEquals(
+            FieldCheckStatus.MATCH,
+            duplicateAlert.fieldChecks.first { it.field == "merchant" }.status
+        )
+        assertEquals("own bank account", cashDeposit.actualRawCounterparty)
+        assertEquals("own bank account", cashDeposit.actualNormalizedMerchant)
+        assertEquals("AMAZON", refund.actualNormalizedMerchant)
+        assertEquals(
+            FieldCheckStatus.NOT_ASSERTED,
+            cashDeposit.fieldChecks.first { it.field == "merchant" }.status
+        )
+        val resultHeaders = ClassificationTestDataCodec.encodeResultsCsv(run.results)
+            .lineSequence()
+            .first()
+        assertTrue(resultHeaders.contains("actual_raw_counterparty"))
+        assertTrue(resultHeaders.contains("actual_normalized_merchant"))
         assertEquals("CREDIT", income.actualDirection)
         assertEquals("82000.00", income.actualAmount)
+        assertEquals(
+            "PENDING_TRANSACTION",
+            run.results.first { it.testCase.testCaseId == "EDGE-048" }.parserDisposition.name
+        )
+        assertEquals(
+            "FAILED_PAYMENT",
+            run.results.first { it.testCase.testCaseId == "EDGE-049" }.parserDisposition.name
+        )
+        assertEquals(
+            "NON_FINANCIAL",
+            run.results.first { it.testCase.testCaseId == "EDGE-050" }.parserDisposition.name
+        )
         assertTrue(grocery.fieldChecks.any { it.status == FieldCheckStatus.UNSUPPORTED })
         assertEquals(50, eventMetric.unsupportedCount)
         assertNull(eventMetric.accuracyPercent)

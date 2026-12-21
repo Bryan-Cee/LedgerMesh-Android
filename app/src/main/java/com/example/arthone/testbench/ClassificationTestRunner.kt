@@ -36,18 +36,30 @@ class ClassificationTestRunner @Inject constructor(
             val categoryParent = suggestion?.parentCategoryId?.let { parentId ->
                 TestCategoryCatalog.categories.firstOrNull { it.categoryId == parentId }
             }
-            val actualDirection = observation?.direction?.name
-            val actualAmount = observation?.amountMinor?.let { minor ->
+            val extractedFields = parsed.extractedFields
+            val actualDirection = (observation?.direction ?: extractedFields?.direction)?.name
+            val actualAmount = (observation?.amountMinor ?: extractedFields?.amountMinor)?.let { minor ->
                 BigDecimal.valueOf(minor, 2).setScale(2).toPlainString()
             }
-            val actualMerchant = observation?.counterparty?.trim()?.ifEmpty { null }
+            val actualRawCounterparty = (observation?.counterparty ?: extractedFields?.rawCounterparty)
+                ?.trim()
+                ?.ifEmpty { null }
+            val actualNormalizedMerchant = extractedFields?.normalizedMerchant
+                ?.trim()
+                ?.ifEmpty { null }
             val actualCategory = categoryParent?.name ?: suggestion?.name
             val actualSubcategory = suggestion?.takeIf { categoryParent != null }?.name
             val checks = buildList {
                 add(check("direction", testCase.expectedDirection, actualDirection))
                 add(check("event_type", testCase.expectedEventType, null, supported = false))
                 add(check("amount", normalizeAmount(testCase.expectedAmount), actualAmount))
-                add(check("merchant", normalizeText(testCase.expectedMerchant), normalizeText(actualMerchant)))
+                add(
+                    check(
+                        "merchant",
+                        normalizeText(testCase.expectedMerchant),
+                        normalizeText(actualNormalizedMerchant)
+                    )
+                )
                 add(check("category", normalizeText(testCase.expectedCategory), normalizeText(actualCategory)))
                 add(check("subcategory", normalizeText(testCase.expectedSubcategory), normalizeText(actualSubcategory)))
                 add(check("income_category", normalizeText(testCase.expectedIncomeCategory), null, supported = false))
@@ -90,7 +102,8 @@ class ClassificationTestRunner @Inject constructor(
                 actualDirection = actualDirection,
                 actualEventType = null,
                 actualAmount = actualAmount,
-                actualMerchant = actualMerchant,
+                actualRawCounterparty = actualRawCounterparty,
+                actualNormalizedMerchant = actualNormalizedMerchant,
                 actualCategory = actualCategory,
                 actualSubcategory = actualSubcategory,
                 actualIncomeCategory = null,
@@ -98,6 +111,7 @@ class ClassificationTestRunner @Inject constructor(
                 actualReportingTreatment = null,
                 actualReviewRequired = null,
                 actualDuplicateStatus = null,
+                parserDisposition = parsed.disposition,
                 parserProfile = parsed.matchedProfile,
                 parserPattern = parsed.matchedPattern,
                 extractionConfidencePercent = observation?.parseConfidence?.let { (it * 100).toInt() },
@@ -140,7 +154,11 @@ class ClassificationTestRunner @Inject constructor(
             return TestMetric(
                 name = name,
                 expectedCount = checksByCase.size,
-                matchedCount = checksByCase.count { checks -> checks.all { it.status == FieldCheckStatus.MATCH } },
+                matchedCount = checksByCase.count { checks ->
+                    checks.all {
+                        it.status == FieldCheckStatus.MATCH || it.status == FieldCheckStatus.NOT_ASSERTED
+                    }
+                },
                 mismatchCount = checksByCase.count { checks ->
                     checks.none { it.status == FieldCheckStatus.UNSUPPORTED } &&
                         checks.any { it.status == FieldCheckStatus.MISMATCH }
@@ -180,9 +198,9 @@ class ClassificationTestRunner @Inject constructor(
         supported: Boolean = true
     ): FieldCheck {
         val status = when {
-            expected == null && actual == null -> FieldCheckStatus.MATCH
-            expected == null || actual == null -> {
-                if (expected != null && !supported) FieldCheckStatus.UNSUPPORTED
+            expected == null -> FieldCheckStatus.NOT_ASSERTED
+            actual == null -> {
+                if (!supported) FieldCheckStatus.UNSUPPORTED
                 else FieldCheckStatus.MISMATCH
             }
             !supported -> FieldCheckStatus.UNSUPPORTED

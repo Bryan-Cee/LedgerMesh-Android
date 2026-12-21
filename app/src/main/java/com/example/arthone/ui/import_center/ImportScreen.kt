@@ -323,7 +323,7 @@ private fun ImportSourceCard(
 
 /**
  * Results card shown after a successful SMS import, displaying
- * total scanned, imported, skipped (duplicate), and unmatched counts.
+ * total scanned, imported, duplicate-skipped, non-posting, and unmatched counts.
  */
 @Composable
 private fun SmsImportCompleteCard(result: SmsImportResult, onDone: () -> Unit) {
@@ -354,6 +354,14 @@ private fun SmsImportCompleteCard(result: SmsImportResult, onDone: () -> Unit) {
             if (result.skippedCount > 0) {
                 Text(
                     "${result.skippedCount} duplicates skipped",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (result.excludedCount > 0) {
+                Text(
+                    "${result.excludedCount} pending, failed, or non-financial messages excluded",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

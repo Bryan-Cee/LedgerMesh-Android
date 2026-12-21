@@ -386,14 +386,14 @@ private fun FailureAnalysis(run: ClassificationTestRun) {
             "Missed refund",
             results.count {
                 it.testCase.expectedEventType in setOf("REFUND", "TRANSACTION_REVERSAL") &&
-                    it.check("event_type")?.status != FieldCheckStatus.MATCH
+                    it.check("event_type")?.isIssue() == true
             }
         ),
         FailureGroup(
             "Missed transfer",
             results.count {
                 it.testCase.expectedEventType == "INTERNAL_ACCOUNT_TRANSFER" &&
-                    it.check("event_type")?.status != FieldCheckStatus.MATCH
+                    it.check("event_type")?.isIssue() == true
             }
         ),
         FailureGroup("Incorrect duplicate handling", results.count { it.check("duplicate_status")?.isIssue() == true }),
@@ -415,7 +415,7 @@ private fun FailureAnalysis(run: ClassificationTestRun) {
 @Composable
 private fun ResultRow(result: ClassificationTestCaseResult) {
     var expanded by remember(result.testCase.testCaseId) { mutableStateOf(false) }
-    val failedChecks = result.fieldChecks.filter { it.status != FieldCheckStatus.MATCH }
+    val failedChecks = result.fieldChecks.filter { it.isIssue() }
     val statusText = when {
         !result.hasAssertions -> "UNSCORED"
         result.passed -> "PASS"
@@ -508,24 +508,22 @@ private fun FieldCheckLine(check: FieldCheck) {
     Text(
         "${check.field}: expected ${check.expected ?: "null"}, actual $actualValue (${check.status.name.lowercase()})",
         style = MaterialTheme.typography.bodySmall,
-        color = if (check.status == FieldCheckStatus.MATCH) {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        } else {
-            MaterialTheme.colorScheme.error
-        }
+        color = if (check.isIssue()) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 
 private fun ClassificationTestCaseResult.check(field: String): FieldCheck? =
     fieldChecks.firstOrNull { it.field == field }
 
-private fun FieldCheck.isIssue(): Boolean = status != FieldCheckStatus.MATCH
+private fun FieldCheck.isIssue(): Boolean =
+    status == FieldCheckStatus.MISMATCH || status == FieldCheckStatus.UNSUPPORTED
 
 private fun ClassificationTestCase.expectedSummary(): List<String> = listOf(
     "Direction: ${expectedDirection ?: "null"}",
     "Event: ${expectedEventType ?: "null"}",
     "Amount: ${expectedAmount?.let { "₹$it" } ?: "null"}",
-    "Merchant: ${expectedMerchant ?: "null"}",
+    "Merchant: ${expectedMerchant ?: "not applicable"}",
     "Expense category: ${expectedCategory ?: "null"} / ${expectedSubcategory ?: "null"}",
     "Income category: ${expectedIncomeCategory ?: "null"} / ${expectedIncomeSubcategory ?: "null"}",
     "Reporting: ${expectedReportingTreatment ?: "null"}; review: ${expectedReviewRequired ?: "null"}; " +
@@ -536,7 +534,8 @@ private fun ClassificationTestCaseResult.actualSummary(): List<String> = listOf(
     "Direction: ${actualDirection ?: "null"}",
     "Event: ${actualEventType ?: "not supported"}",
     "Amount: ${actualAmount?.let { "₹$it" } ?: "null"}",
-    "Merchant: ${actualMerchant ?: "null"}",
+    "Raw counterparty: ${actualRawCounterparty ?: "null"}",
+    "Normalized merchant: ${actualNormalizedMerchant ?: "null"}",
     "Expense category: ${actualCategory ?: "null"} / ${actualSubcategory ?: "null"}",
     "Income category: ${actualIncomeCategory ?: "not supported"} / ${actualIncomeSubcategory ?: "not supported"}",
     "Reporting: ${actualReportingTreatment ?: "not supported"}; review: ${actualReviewRequired ?: "not supported"}; " +
