@@ -201,9 +201,11 @@ fun TransactionDetailScreen(
                     editNotes = uiState.editNotes,
                     editCounterparty = uiState.editCounterparty,
                     categories = uiState.categories,
+                    suggestedCategory = uiState.suggestedCategory,
                     onNotesChange = viewModel::updateEditNotes,
                     onCounterpartyChange = viewModel::updateEditCounterparty,
-                    onChooseCategory = viewModel::showCategoryPicker
+                    onChooseCategory = viewModel::showCategoryPicker,
+                    onConfirmSuggestedCategory = viewModel::confirmCategory
                 )
             }
 
@@ -319,9 +321,11 @@ private fun CanonicalTransactionCard(
     editNotes: String,
     editCounterparty: String,
     categories: List<CategoryEntity>,
+    suggestedCategory: CategoryEntity?,
     onNotesChange: (String) -> Unit,
     onCounterpartyChange: (String) -> Unit,
-    onChooseCategory: () -> Unit
+    onChooseCategory: () -> Unit,
+    onConfirmSuggestedCategory: (String) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -434,6 +438,20 @@ private fun CanonicalTransactionCard(
                 ?: aggregate.categoryId
                 ?: "Uncategorised"
             DetailRow(label = "Category", value = categoryName)
+            if (aggregate.categoryId == null && suggestedCategory != null) {
+                Text(
+                    text = "Suggested from transaction details: ${suggestedCategory.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+                TextButton(
+                    onClick = {
+                        onConfirmSuggestedCategory(suggestedCategory.categoryId)
+                    }
+                ) {
+                    Text("Confirm ${suggestedCategory.name}")
+                }
+            }
             TextButton(onClick = onChooseCategory) {
                 Text("Choose category")
             }

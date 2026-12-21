@@ -11,6 +11,7 @@ import com.example.arthone.data.repository.CategoryRepository
 import com.example.arthone.data.repository.ObservationRepository
 import com.example.arthone.data.db.entity.CategoryEntity
 import com.example.arthone.domain.usecase.TransactionOperationsUseCase
+import com.example.arthone.domain.usecase.ExpenseCategorySuggester
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ data class TransactionDetailUiState(
     val isMerging: Boolean = false,
     val selectedObservationIds: Set<String> = emptySet(),
     val categories: List<CategoryEntity> = emptyList(),
+    val suggestedCategory: CategoryEntity? = null,
     val showCategoryPicker: Boolean = false,
     val message: String? = null
 )
@@ -77,6 +79,7 @@ class TransactionDetailViewModel @Inject constructor(
                     categoryRepository.insertAll(defaults)
                 } else {
                     _uiState.update { it.copy(categories = categories) }
+                    refreshCategorySuggestion()
                 }
             }
         }
@@ -94,12 +97,14 @@ class TransactionDetailViewModel @Inject constructor(
                         }
                     )
                 }
+                refreshCategorySuggestion()
             }
         }
         // Collect linked observations
         viewModelScope.launch {
             observationRepository.getObservationsForAggregate(aggregateId).collect { obs ->
                 _uiState.update { it.copy(observations = obs) }
+                refreshCategorySuggestion()
             }
         }
         // Collect operation history
@@ -345,6 +350,23 @@ class TransactionDetailViewModel @Inject constructor(
             _uiState.update {
                 it.copy(showCategoryPicker = false, message = "Category confirmed")
             }
+        }
+    }
+
+    private fun refreshCategorySuggestion() {
+        _uiState.update { state ->
+            val aggregate = state.aggregate
+            val suggestion = if (aggregate != null && aggregate.categoryId == null) {
+                ExpenseCategorySuggester.suggest(
+                    direction = aggregate.canonicalDirection,
+                    counterparty = aggregate.canonicalCounterparty,
+                    rawMessages = state.observations.map { it.rawPayload },
+                    categories = state.categories
+                )
+            } else {
+                null
+            }
+            state.copy(suggestedCategory = suggestion)
         }
     }
 
