@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.arthone.data.AppPreferences
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.data.db.entity.CategoryEntity
+import com.example.arthone.data.db.entity.displayName
 import com.example.arthone.data.repository.AggregateRepository
 import com.example.arthone.data.repository.CategoryRepository
 import com.example.arthone.domain.model.TransactionDirection
@@ -187,7 +188,7 @@ internal fun buildDashboardCategories(
         .sumOf { it.canonicalAmountMinor }
     if (totalIncome > 0) chips.add(CategoryChip("Income", totalIncome, isIncome = true))
 
-    val namesById = categories.associate { it.categoryId to it.name }
+    val namesById = categories.associate { it.categoryId to it.displayName(categories) }
     val expenses = thisMonth
         .filter { it.canonicalDirection == TransactionDirection.DEBIT }
         .groupBy { aggregate ->

@@ -20,5 +20,7 @@ class CategoryRepository @Inject constructor(
 
     suspend fun getById(id: String): CategoryEntity? = categoryDao.getById(id)
 
+    suspend fun getByName(name: String): CategoryEntity? = categoryDao.getByName(name)
+
     suspend fun delete(category: CategoryEntity) = categoryDao.delete(category)
 }

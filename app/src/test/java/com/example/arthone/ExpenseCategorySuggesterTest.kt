@@ -12,7 +12,13 @@ class ExpenseCategorySuggesterTest {
         CategoryEntity(categoryId = "food", name = "Food"),
         CategoryEntity(categoryId = "groceries", name = "Groceries"),
         CategoryEntity(categoryId = "transport", name = "Transport"),
-        CategoryEntity(categoryId = "shopping", name = "Shopping")
+        CategoryEntity(categoryId = "shopping", name = "Shopping"),
+        CategoryEntity(categoryId = "personal", name = "Personal"),
+        CategoryEntity(
+            categoryId = "fuel",
+            name = "Fuel expenses",
+            parentCategoryId = "personal"
+        )
     )
 
     @Test
@@ -21,6 +27,7 @@ class ExpenseCategorySuggesterTest {
             "Swiggy" to "food",
             "BigBasket" to "groceries",
             "Uber" to "transport",
+            "Demo Fuel Station" to "fuel",
             "Flipkart" to "shopping"
         )
 

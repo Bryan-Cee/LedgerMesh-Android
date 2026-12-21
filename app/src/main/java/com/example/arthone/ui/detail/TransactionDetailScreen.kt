@@ -77,6 +77,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.data.db.entity.CategoryEntity
+import com.example.arthone.data.db.entity.displayName
 import com.example.arthone.data.db.entity.ObservationEntity
 import com.example.arthone.data.db.entity.OpsLogEntity
 import com.example.arthone.domain.model.OperationType
@@ -124,7 +125,7 @@ fun TransactionDetailScreen(
                             onClick = { viewModel.confirmCategory(category.categoryId) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(category.name)
+                            Text(category.displayName(uiState.categories))
                         }
                     }
                 }
@@ -434,13 +435,13 @@ private fun CanonicalTransactionCard(
             Spacer(modifier = Modifier.height(8.dp))
             val categoryName = categories
                 .firstOrNull { it.categoryId == aggregate.categoryId }
-                ?.name
+                ?.displayName(categories)
                 ?: aggregate.categoryId
                 ?: "Uncategorised"
             DetailRow(label = "Category", value = categoryName)
             if (aggregate.categoryId == null && suggestedCategory != null) {
                 Text(
-                    text = "Suggested from transaction details: ${suggestedCategory.name}",
+                    text = "Suggested from transaction details: ${suggestedCategory.displayName(categories)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
@@ -449,7 +450,7 @@ private fun CanonicalTransactionCard(
                         onConfirmSuggestedCategory(suggestedCategory.categoryId)
                     }
                 ) {
-                    Text("Confirm ${suggestedCategory.name}")
+                    Text("Confirm ${suggestedCategory.displayName(categories)}")
                 }
             }
             TextButton(onClick = onChooseCategory) {

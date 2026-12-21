@@ -43,7 +43,11 @@ object DatabaseModule {
             "arthone.db"
         )
             .openHelperFactory(factory)
-            .addMigrations(ArthOneDatabase.MIGRATION_1_2, ArthOneDatabase.MIGRATION_2_3)
+            .addMigrations(
+                ArthOneDatabase.MIGRATION_1_2,
+                ArthOneDatabase.MIGRATION_2_3,
+                ArthOneDatabase.MIGRATION_3_4
+            )
             .build()
     }
 

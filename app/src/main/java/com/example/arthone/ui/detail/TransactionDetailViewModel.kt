@@ -66,21 +66,27 @@ class TransactionDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val existing = mutableListOf<CategoryEntity>()
+            val defaults = listOf(
+                "Food", "Groceries", "Transport", "Shopping",
+                "Bills", "Health", "Education", "Entertainment",
+                "Income", "Transfer", "Other", "Personal"
+            ).map { name ->
+                CategoryEntity(name = name, isDefault = true)
+            }
+            categoryRepository.insertAll(defaults)
+            val personalCategory = categoryRepository.getByName("Personal")
+            if (personalCategory != null) {
+                categoryRepository.insert(
+                    CategoryEntity(
+                        name = "Fuel expenses",
+                        parentCategoryId = personalCategory.categoryId,
+                        isDefault = true
+                    )
+                )
+            }
             categoryRepository.getAllFlow().collect { categories ->
-                if (categories.isEmpty()) {
-                    val defaults = listOf(
-                        "Food", "Groceries", "Transport", "Shopping",
-                        "Bills", "Health", "Education", "Entertainment",
-                        "Income", "Transfer", "Other"
-                    ).map { name ->
-                        CategoryEntity(name = name, isDefault = true)
-                    }
-                    categoryRepository.insertAll(defaults)
-                } else {
-                    _uiState.update { it.copy(categories = categories) }
-                    refreshCategorySuggestion()
-                }
+                _uiState.update { it.copy(categories = categories) }
+                refreshCategorySuggestion()
             }
         }
         // Collect aggregate updates

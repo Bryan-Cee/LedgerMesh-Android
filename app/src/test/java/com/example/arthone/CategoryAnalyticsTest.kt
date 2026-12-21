@@ -2,6 +2,7 @@ package com.example.arthone
 
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.data.db.entity.CategoryEntity
+import com.example.arthone.data.db.entity.displayName
 import com.example.arthone.domain.model.TransactionDirection
 import com.example.arthone.ui.analytics.buildCategoryBreakdown
 import com.example.arthone.ui.dashboard.buildDashboardCategories
@@ -68,6 +69,18 @@ class CategoryAnalyticsTest {
         assertEquals(listOf("Income", "Food"), chips.map { it.name })
         assertEquals(listOf(50000L, 3000L), chips.map { it.amount })
         assertEquals(true, chips.first().isIncome)
+    }
+
+    @Test
+    fun nestedCategoriesDisplayTheirPersonalParent() {
+        val personal = CategoryEntity(categoryId = "personal", name = "Personal")
+        val fuel = CategoryEntity(
+            categoryId = "fuel",
+            name = "Fuel expenses",
+            parentCategoryId = personal.categoryId
+        )
+
+        assertEquals("Personal / Fuel expenses", fuel.displayName(listOf(personal, fuel)))
     }
 
     private fun aggregate(

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.arthone.data.db.entity.AggregateEntity
 import com.example.arthone.data.db.entity.CategoryEntity
+import com.example.arthone.data.db.entity.displayName
 import com.example.arthone.data.repository.AggregateRepository
 import com.example.arthone.data.repository.CategoryRepository
 import com.example.arthone.domain.model.TransactionDirection
@@ -117,7 +118,7 @@ internal fun buildCategoryBreakdown(
         !it.isDuplicate && it.canonicalDirection == TransactionDirection.DEBIT
     }
     val totalDebit = debits.sumOf { it.canonicalAmountMinor }
-    val namesById = categories.associate { it.categoryId to it.name }
+    val namesById = categories.associate { it.categoryId to it.displayName(categories) }
 
     return debits
         .groupBy { aggregate ->

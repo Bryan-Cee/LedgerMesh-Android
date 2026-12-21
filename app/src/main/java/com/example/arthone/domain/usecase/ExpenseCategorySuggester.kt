@@ -13,7 +13,8 @@ object ExpenseCategorySuggester {
 
     private val rules = listOf(
         Rule("Groceries", listOf("grocery", "groceries", "supermarket", "bigbasket", "blinkit", "zepto", "dmart")),
-        Rule("Transport", listOf("uber", "ola", "rapido", "metro", "petrol", "fuel", "diesel", "parking", "toll")),
+        Rule("Fuel expenses", listOf("petrol", "fuel", "diesel", "gas station")),
+        Rule("Transport", listOf("uber", "ola", "rapido", "metro", "parking", "toll")),
         Rule("Bills", listOf("electricity", "water bill", "bill payment", "recharge", "broadband", "mobile bill", "gas bill")),
         Rule("Health", listOf("pharmacy", "medical", "hospital", "clinic", "medplus", "pharmeasy", "netmeds")),
         Rule("Education", listOf("school", "college", "tuition", "education")),
